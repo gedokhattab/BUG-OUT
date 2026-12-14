@@ -1,0 +1,214 @@
+/* ============================================================================
+   BUG OUT — Tron: Ares UI Toolkit Stylesheet (layered over unity-theme://default)
+   ============================================================================ */
+
+/* ---------- Sleek Neon Scrollbar Overrides ---------- */
+.unity-scroller--vertical {
+    width: 10px;
+    margin-left: 4px;
+    background-color: rgba(12, 18, 28, 0.7);
+    border-radius: 5px;
+}
+
+.unity-scroller--horizontal,
+.unity-scroller__low-button,
+.unity-scroller__high-button {
+    display: none;
+}
+
+.unity-scroller--vertical .unity-base-slider__tracker {
+    background-color: rgba(0, 240, 255, 0.08);
+    border-width: 0;
+    border-radius: 4px;
+}
+
+.unity-scroller--vertical .unity-base-slider__dragger {
+    background-color: rgba(0, 240, 255, 0.42);
+    border-width: 0;
+    border-radius: 4px;
+}
+
+.unity-scroller--vertical .unity-base-slider__dragger:hover {
+    background-color: rgba(0, 240, 255, 0.78);
+}
+
+.theme-damon .unity-scroller--vertical .unity-base-slider__tracker { background-color: rgba(255, 13, 82, 0.10); }
+.theme-damon .unity-scroller--vertical .unity-base-slider__dragger { background-color: rgba(255, 13, 82, 0.45); }
+.theme-damon .unity-scroller--vertical .unity-base-slider__dragger:hover { background-color: rgba(255, 13, 82, 0.82); }
+
+/* ---------- Full-Screen Dimmed Backdrop ---------- */
+.bugout-backdrop {
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    background-color: rgba(4, 6, 12, 0.80);
+    align-items: center;
+    justify-content: center;
+    padding: 36px 52px;
+}
+
+/* ---------- Main Terminal Window ---------- */
+.terminal-window {
+    width: 100%; height: 100%;
+    max-width: 1780px; max-height: 980px;
+    background-color: rgba(9, 12, 19, 0.98);
+    border-width: 2px;
+    border-color: rgb(0, 240, 255);
+    border-radius: 6px;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.theme-damon .terminal-window { border-color: rgb(255, 13, 82); }
+
+.terminal-header {
+    height: 70px;
+    flex-shrink: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+    background-color: rgb(13, 18, 28);
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(0, 240, 255, 0.30);
+}
+
+.theme-damon .terminal-header { border-bottom-color: rgba(255, 13, 82, 0.35); }
+
+.header-titles { flex-direction: column; justify-content: center; flex-grow: 1; margin-right: 16px; }
+.terminal-title { font-size: 22px; -unity-font-style: bold; color: rgb(0, 240, 255); white-space: nowrap; }
+.theme-damon .terminal-title { color: rgb(255, 36, 98); }
+.terminal-subtitle { font-size: 13px; color: rgb(162, 192, 214); margin-top: 3px; white-space: nowrap; }
+
+/* ---------- Split Body (LEFT = 57% Code | RIGHT = 43% Prompt) ---------- */
+.terminal-body { flex-grow: 1; flex-shrink: 1; flex-direction: row; padding: 14px; overflow: hidden; }
+
+.pane-left {
+    width: 57%; flex-shrink: 0; flex-direction: column;
+    background-color: rgb(7, 10, 16);
+    border-width: 1px; border-color: rgba(0, 240, 255, 0.22); border-radius: 4px;
+    margin-right: 12px; padding: 10px; overflow: hidden;
+}
+
+.pane-right {
+    flex-grow: 1; flex-shrink: 1; flex-direction: column;
+    background-color: rgb(9, 13, 21);
+    border-width: 1px; border-color: rgba(0, 240, 255, 0.22); border-radius: 4px;
+    padding: 10px; overflow: hidden;
+}
+
+.theme-damon .pane-left,
+.theme-damon .pane-right { border-color: rgba(255, 13, 82, 0.28); }
+
+/* ---------- Dual Choice Tabs (Level 3B) ---------- */
+.dual-choice-bar { flex-direction: row; height: 40px; flex-shrink: 0; margin-bottom: 8px; }
+
+.choice-tab {
+    flex-grow: 1; flex-basis: 0; height: 38px; margin: 0; padding: 0 10px;
+    font-size: 14px; -unity-font-style: bold; color: rgb(215, 232, 242);
+    background-color: rgb(22, 29, 42);
+    border-width: 1px; border-color: rgba(120, 150, 175, 0.35); border-radius: 4px;
+    -unity-text-align: middle-center;
+}
+.choice-tab-left { margin-right: 6px; }
+.choice-tab:hover { background-color: rgb(32, 42, 60); color: rgb(255, 255, 255); }
+.choice-tab--purge-active { background-color: rgb(0, 108, 132); border-color: rgb(0, 240, 255); color: rgb(255, 255, 255); }
+.choice-tab--wipe-active { background-color: rgb(146, 16, 52); border-color: rgb(255, 42, 104); color: rgb(255, 255, 255); }
+
+/* ---------- Code Editor ---------- */
+.code-editor-shell {
+    flex-grow: 1; flex-shrink: 1; position: relative;
+    background-color: rgb(5, 7, 12);
+    border-width: 1px; border-color: rgba(0, 240, 255, 0.26); border-radius: 4px;
+    overflow: hidden; margin-bottom: 10px;
+}
+.theme-damon .code-editor-shell { border-color: rgba(255, 13, 82, 0.32); }
+
+.code-field { flex-grow: 1; flex-shrink: 1; width: 100%; height: 100%; margin: 0; padding: 0; background-color: rgba(0, 0, 0, 0); }
+.code-field > .unity-base-field__label { display: none; }
+
+.code-field > .unity-base-text-field__input,
+.code-field #unity-text-input {
+    flex-grow: 1; flex-shrink: 1; width: 100%; height: 100%;
+    background-color: rgb(5, 7, 12); border-width: 0;
+    padding: 14px 16px; margin: 0;
+    font-size: 19px; color: rgb(238, 250, 255);
+    -unity-text-align: upper-left; white-space: pre-wrap;
+    --unity-cursor-color: rgb(0, 240, 255);
+    --unity-selection-color: rgba(0, 210, 255, 0.34);
+}
+.theme-damon .code-field > .unity-base-text-field__input,
+.theme-damon .code-field #unity-text-input {
+    --unity-cursor-color: rgb(255, 36, 98);
+    --unity-selection-color: rgba(255, 36, 98, 0.34);
+}
+
+.cheatsheet-overlay { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(7, 12, 20, 0.98); padding: 16px 18px; }
+.cheatsheet-text { font-size: 15px; color: rgb(210, 244, 255); white-space: pre-wrap; }
+
+/* ---------- Left Footer & Buttons ---------- */
+.left-footer { height: 54px; flex-shrink: 0; flex-direction: row; align-items: center; justify-content: space-between; padding: 0 8px; background-color: rgb(12, 16, 25); border-radius: 4px; }
+.token-counter { font-size: 15px; -unity-font-style: bold; color: rgb(0, 240, 255); margin-left: 8px; margin-right: 12px; flex-grow: 1; }
+.theme-damon .token-counter { color: rgb(255, 42, 104); }
+.footer-buttons { flex-direction: row; align-items: center; flex-shrink: 0; }
+
+.btn {
+    height: 38px; padding: 0 16px; margin-left: 8px;
+    font-size: 14px; -unity-font-style: bold; color: rgb(242, 248, 252);
+    background-color: rgb(26, 36, 52);
+    border-width: 1px; border-color: rgba(130, 170, 200, 0.35); border-radius: 4px;
+    -unity-text-align: middle-center;
+}
+.btn:hover { background-color: rgb(38, 52, 74); border-color: rgba(0, 240, 255, 0.70); color: rgb(255, 255, 255); }
+.btn:active { background-color: rgb(18, 28, 42); }
+
+.btn-exit { background-color: rgb(46, 22, 34); border-color: rgba(255, 80, 120, 0.55); color: rgb(255, 214, 224); margin-left: 0; }
+.btn-exit:hover { background-color: rgb(74, 28, 46); border-color: rgb(255, 96, 138); }
+
+.btn-submit { padding: 0 22px; background-color: rgb(0, 124, 152); border-color: rgb(0, 240, 255); color: rgb(255, 255, 255); }
+.btn-submit:hover { background-color: rgb(0, 158, 192); }
+.theme-damon .btn-submit { background-color: rgb(166, 14, 56); border-color: rgb(255, 48, 108); }
+.theme-damon .btn-submit:hover { background-color: rgb(206, 20, 72); }
+
+/* ---------- Right Pane ---------- */
+.prompt-scroll { flex-grow: 1; flex-shrink: 1; background-color: rgb(6, 9, 15); border-width: 1px; border-color: rgba(120, 155, 185, 0.22); border-radius: 4px; padding: 12px 14px; margin-bottom: 10px; }
+.prompt-text { font-size: 15px; color: rgb(224, 238, 248); white-space: normal; }
+
+.exploit-banner { flex-shrink: 0; padding: 8px 12px; border-radius: 4px; border-width: 1px; border-color: rgba(120, 150, 175, 0.28); background-color: rgb(20, 25, 34); margin-bottom: 10px; }
+.exploit-banner--unlocked { background-color: rgb(10, 50, 34); border-color: rgb(0, 240, 140); }
+.exploit-text { font-size: 13px; -unity-font-style: bold; color: rgb(156, 178, 198); white-space: normal; }
+.exploit-banner--unlocked .exploit-text { color: rgb(54, 255, 165); }
+
+.hint-row { flex-direction: row; flex-shrink: 0; height: 36px; margin-bottom: 8px; }
+.hint-btn {
+    flex-grow: 1; flex-basis: 0; height: 36px; margin: 0; padding: 0 6px;
+    font-size: 13px; -unity-font-style: bold; color: rgb(214, 232, 246);
+    background-color: rgb(22, 32, 48);
+    border-width: 1px; border-color: rgba(0, 210, 255, 0.30); border-radius: 4px;
+    -unity-text-align: middle-center;
+}
+.hint-btn-spacer { margin-right: 6px; }
+.hint-btn:hover { background-color: rgb(32, 48, 70); border-color: rgb(0, 240, 255); color: rgb(255, 255, 255); }
+.theme-damon .hint-btn { border-color: rgba(255, 36, 98, 0.35); }
+.theme-damon .hint-btn:hover { border-color: rgb(255, 48, 108); }
+
+.hint-scroll { height: 122px; flex-shrink: 0; background-color: rgb(6, 9, 16); border-width: 1px; border-color: rgba(110, 148, 178, 0.22); border-radius: 4px; padding: 10px 12px; margin-bottom: 10px; }
+.hint-text { font-size: 14px; color: rgb(188, 228, 250); white-space: normal; }
+
+.verdict-box { min-height: 106px; max-height: 145px; flex-shrink: 0; background-color: rgba(8, 28, 36, 0.96); border-width: 1px; border-left-width: 4px; border-color: rgb(0, 240, 255); border-radius: 4px; padding: 10px 14px; }
+.verdict-header { font-size: 14px; -unity-font-style: bold; color: rgb(0, 240, 255); margin-bottom: 4px; white-space: normal; }
+.verdict-details { font-size: 13px; color: rgb(228, 242, 250); white-space: normal; }
+
+/* ---------- Intel Overlay Card ---------- */
+.intel-card {
+    width: 800px; max-width: 88%; max-height: 76%;
+    background-color: rgba(10, 14, 22, 0.98);
+    border-width: 2px; border-color: rgb(0, 240, 255); border-radius: 6px;
+    padding: 24px 28px; flex-direction: column;
+}
+.theme-damon .intel-card { border-color: rgb(255, 13, 82); }
+.intel-header { font-size: 21px; -unity-font-style: bold; color: rgb(0, 240, 255); padding-bottom: 12px; margin-bottom: 14px; border-bottom-width: 1px; border-bottom-color: rgba(0, 240, 255, 0.28); white-space: normal; }
+.theme-damon .intel-header { color: rgb(255, 36, 98); border-bottom-color: rgba(255, 13, 82, 0.34); }
+.intel-body-scroll { flex-grow: 1; min-height: 150px; max-height: 400px; margin-bottom: 18px; padding-right: 6px; }
+.intel-body { font-size: 17px; color: rgb(228, 240, 248); white-space: normal; }
+.intel-footer-row { flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.intel-footer-tag { font-size: 14px; -unity-font-style: bold; color: rgb(156, 186, 206); flex-grow: 1; margin-right: 16px; }
