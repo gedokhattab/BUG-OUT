@@ -4,11 +4,10 @@ using UnityEngine;
 namespace BugOut.World
 {
     /// <summary>
-    /// Shared range + FOV cone + line-of-sight detector used by security cameras and guard NPCs.
+    /// Shared range + FOV cone + line-of-sight detector used by security cameras and guards.
     /// </summary>
     public class VisionConeDetector : MonoBehaviour
     {
-        [Header("Detection Cone")]
         public float detectionRange = 8.0f;
         [Range(10f, 160f)] public float fieldOfView = 48f;
         public float buildUpSeconds = 0.85f;
@@ -16,25 +15,27 @@ namespace BugOut.World
         public float cooldownSeconds = 3.0f;
         [Range(0.3f, 1f)] public float crouchRangeMultiplier = 0.7f;
 
-        [Header("Origin & Visuals")]
         public Transform eyeOrigin;
+        public Transform ignoreObstacleRoot;
         public bool createVisualCone = true;
+        public bool ignoreInputLock;
+        public bool isActive = true;
+        public float externalSuspicionRatio = -1f;
+
         public Color idleColor = new Color(0f, 0.94f, 1f, 1f);
         public Color warnColor = new Color(1f, 0.6f, 0f, 1f);
         public Color alertColor = new Color(1f, 0f, 0.3f, 1f);
 
-        public bool isActive = true;
-        public float SuspicionRatio => buildUpSeconds > 0.01f ? Mathf.Clamp01(_suspicion / buildUpSeconds) : 0f;
-        public bool IsInCooldown => _cooldownTimer > 0f;
+        public float SuspicionRatio => externalSuspicionRatio >= 0f
+            ? Mathf.Clamp01(externalSuspicionRatio)
+            : (buildUpSeconds > 0.01f ? Mathf.Clamp01(_suspicion / buildUpSeconds) : 0f);
 
-        private float _suspicion;
-        private float _cooldownTimer;
+        private float _suspicion, _cooldownTimer;
         private Light _spotLight;
         private LineRenderer _coneArc;
-        private Transform _playerTransform;
-        private BugOutFirstPersonWalker _playerWalker;
-        private CharacterController _playerCC;
-
+        private Transform _playerTf;
+        private BugOutFirstPersonWalker _walker;
+        private CharacterController _cc;
         private const int ArcSegments = 20;
 
         private void Awake()
@@ -50,68 +51,51 @@ namespace BugOut.World
                 _spotLight = eyeOrigin.GetComponentInChildren<Light>();
                 if (_spotLight == null)
                 {
-                    var lightGo = new GameObject("VisionCone_SpotLight");
-                    lightGo.transform.SetParent(eyeOrigin, false);
-                    _spotLight = lightGo.AddComponent<Light>();
+                    var go = new GameObject("VisionCone_SpotLight");
+                    go.transform.SetParent(eyeOrigin, false);
+                    _spotLight = go.AddComponent<Light>();
                     _spotLight.type = LightType.Spot;
                     _spotLight.intensity = 12f;
                     _spotLight.shadows = LightShadows.None;
                 }
-                _spotLight.range = detectionRange + 1.5f;
-                _spotLight.spotAngle = fieldOfView;
-                _spotLight.innerSpotAngle = fieldOfView * 0.65f;
-                _spotLight.color = idleColor;
             }
-
             if (_coneArc == null)
             {
-                var arcGo = new GameObject("VisionCone_Arc");
-                arcGo.transform.SetParent(eyeOrigin, false);
-                _coneArc = arcGo.AddComponent<LineRenderer>();
+                var go = new GameObject("VisionCone_Arc");
+                go.transform.SetParent(eyeOrigin, false);
+                _coneArc = go.AddComponent<LineRenderer>();
                 _coneArc.useWorldSpace = true;
                 _coneArc.loop = true;
                 _coneArc.positionCount = ArcSegments + 2;
-                _coneArc.startWidth = 0.045f;
-                _coneArc.endWidth = 0.045f;
+                _coneArc.startWidth = _coneArc.endWidth = 0.045f;
                 _coneArc.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 _coneArc.receiveShadows = false;
-                var shader = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
-                if (shader != null) _coneArc.material = new Material(shader);
-                _coneArc.startColor = new Color(idleColor.r, idleColor.g, idleColor.b, 0.45f);
-                _coneArc.endColor = new Color(idleColor.r, idleColor.g, idleColor.b, 0.15f);
+                var sh = Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Unlit");
+                if (sh != null) _coneArc.material = new Material(sh);
             }
         }
 
-        /// <summary>
-        /// Evaluates whether the player is currently seen. Returns true on the frame detection completes.
-        /// </summary>
         public bool Evaluate(out bool isSeeingPlayer)
         {
             isSeeingPlayer = false;
-            if (!isActive)
+            if (!isActive || _cooldownTimer > 0f)
             {
+                if (_cooldownTimer > 0f) _cooldownTimer -= Time.deltaTime;
                 _suspicion = 0f;
                 UpdateVisuals(false);
                 return false;
             }
 
-            if (_cooldownTimer > 0f)
+            if (_playerTf == null)
             {
-                _cooldownTimer -= Time.deltaTime;
-                _suspicion = 0f;
-                UpdateVisuals(false);
-                return false;
+                var p = GameObject.Find("Player_1stPerson");
+                if (p == null) { UpdateVisuals(false); return false; }
+                _playerTf = p.transform;
+                _walker = p.GetComponent<BugOutFirstPersonWalker>();
+                _cc = p.GetComponent<CharacterController>();
             }
 
-            ResolvePlayer();
-            if (_playerTransform == null)
-            {
-                UpdateVisuals(false);
-                return false;
-            }
-
-            // Pause detection while the player is locked inside a terminal or intel card.
-            if (_playerWalker != null && _playerWalker.InputLocked)
+            if (!ignoreInputLock && _walker != null && _walker.InputLocked)
             {
                 _suspicion = Mathf.Max(0f, _suspicion - Time.deltaTime * decayRate);
                 UpdateVisuals(false);
@@ -130,76 +114,48 @@ namespace BugOut.World
                     return true;
                 }
             }
-            else
-            {
-                _suspicion = Mathf.Max(0f, _suspicion - Time.deltaTime * decayRate);
-            }
+            else _suspicion = Mathf.Max(0f, _suspicion - Time.deltaTime * decayRate);
 
             UpdateVisuals(false);
             return false;
         }
 
-        private void ResolvePlayer()
-        {
-            if (_playerTransform != null) return;
-            var playerGo = GameObject.Find("Player_1stPerson");
-            if (playerGo == null) return;
-            _playerTransform = playerGo.transform;
-            _playerWalker = playerGo.GetComponent<BugOutFirstPersonWalker>();
-            _playerCC = playerGo.GetComponent<CharacterController>();
-        }
-
         private bool CheckLineOfSight()
         {
-            if (eyeOrigin == null || _playerTransform == null) return false;
+            float h = _cc != null ? _cc.height : 1.7f;
+            float range = detectionRange * (_cc != null && _cc.height < 1.25f ? crouchRangeMultiplier : 1f);
+            Vector3 toP = (_playerTf.position + Vector3.up * (h * 0.72f)) - eyeOrigin.position;
+            float dist = toP.magnitude;
+            if (dist > range || dist < 0.05f || Vector3.Angle(eyeOrigin.forward, toP / dist) > fieldOfView * 0.5f)
+                return false;
 
-            float playerHeight = _playerCC != null ? _playerCC.height : 1.7f;
-            bool isLowProfile = _playerCC != null && _playerCC.height < 1.25f;
-            float effectiveRange = detectionRange * (isLowProfile ? crouchRangeMultiplier : 1f);
-
-            Vector3 targetPos = _playerTransform.position + Vector3.up * (playerHeight * 0.6f);
-            Vector3 toPlayer = targetPos - eyeOrigin.position;
-            float dist = toPlayer.magnitude;
-            if (dist > effectiveRange || dist < 0.05f) return false;
-
-            Vector3 dir = toPlayer / dist;
-            float angle = Vector3.Angle(eyeOrigin.forward, dir);
-            if (angle > fieldOfView * 0.5f) return false;
-
-            var hits = Physics.RaycastAll(eyeOrigin.position, dir, dist, ~0, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < hits.Length; i++)
+            foreach (var hit in Physics.RaycastAll(eyeOrigin.position, toP / dist, dist, ~0, QueryTriggerInteraction.Ignore))
             {
-                var h = hits[i];
-                if (h.transform.root != _playerTransform.root && h.transform.root != transform.root)
-                {
-                    return false;
-                }
+                if (hit.transform.root == _playerTf.root || hit.transform.root == transform.root) continue;
+                if (IsIgnored(hit.transform)) continue;
+                return false;
             }
-
             return true;
         }
 
+        private bool IsIgnored(Transform t) =>
+            ignoreObstacleRoot != null && (t == ignoreObstacleRoot || t.IsChildOf(ignoreObstacleRoot));
+
         private float FindFloorY(Vector3 origin)
         {
-            var hits = Physics.RaycastAll(origin, Vector3.down, 20f, ~0, QueryTriggerInteraction.Ignore);
             float bestY = float.MinValue;
-            for (int i = 0; i < hits.Length; i++)
+            foreach (var h in Physics.RaycastAll(origin, Vector3.down, 20f, ~0, QueryTriggerInteraction.Ignore))
             {
-                var h = hits[i];
-                if (h.transform.root == transform.root) continue;
-                if (h.point.y > origin.y - 0.5f) continue;
+                if (h.transform.root == transform.root || h.point.y > origin.y - 0.5f) continue;
                 if (h.point.y > bestY) bestY = h.point.y;
             }
             return bestY > float.MinValue ? bestY + 0.04f : 0.04f;
         }
 
-        private void UpdateVisuals(bool triggeredAlert)
+        private void UpdateVisuals(bool triggered)
         {
             if (!createVisualCone) return;
-
-            Color c = triggeredAlert || _cooldownTimer > 0f
-                ? alertColor
-                : Color.Lerp(idleColor, warnColor, SuspicionRatio);
+            Color c = (triggered || _cooldownTimer > 0f) ? alertColor : Color.Lerp(idleColor, warnColor, SuspicionRatio);
 
             if (_spotLight != null)
             {
@@ -207,42 +163,32 @@ namespace BugOut.World
                 _spotLight.color = c;
                 _spotLight.range = detectionRange + 1.5f;
                 _spotLight.spotAngle = fieldOfView;
+                _spotLight.innerSpotAngle = fieldOfView * 0.65f;
             }
+            if (_coneArc == null) return;
+            _coneArc.enabled = isActive;
+            if (!isActive) return;
 
-            if (_coneArc != null)
+            _coneArc.startColor = new Color(c.r, c.g, c.b, 0.55f);
+            _coneArc.endColor = new Color(c.r, c.g, c.b, 0.18f);
+
+            Vector3 origin = eyeOrigin.position;
+            Vector3 fwd = Vector3.ProjectOnPlane(eyeOrigin.forward, Vector3.up);
+            fwd = fwd.sqrMagnitude < 0.001f ? Vector3.forward : fwd.normalized;
+            Vector3 groundOrigin = new Vector3(origin.x, FindFloorY(origin), origin.z);
+            _coneArc.SetPosition(0, groundOrigin);
+
+            float half = fieldOfView * 0.5f;
+            for (int i = 0; i <= ArcSegments; i++)
             {
-                _coneArc.enabled = isActive;
-                if (!isActive) return;
-
-                _coneArc.startColor = new Color(c.r, c.g, c.b, 0.55f);
-                _coneArc.endColor = new Color(c.r, c.g, c.b, 0.18f);
-
-                Vector3 origin = eyeOrigin.position;
-                Vector3 flatFwd = Vector3.ProjectOnPlane(eyeOrigin.forward, Vector3.up);
-                if (flatFwd.sqrMagnitude < 0.001f) flatFwd = Vector3.forward;
-                flatFwd.Normalize();
-
-                float groundY = FindFloorY(origin);
-
-                Vector3 groundOrigin = new Vector3(origin.x, groundY, origin.z);
-                _coneArc.SetPosition(0, groundOrigin);
-
-                float halfFov = fieldOfView * 0.5f;
-                for (int i = 0; i <= ArcSegments; i++)
+                Vector3 dir = Quaternion.Euler(0f, Mathf.Lerp(-half, half, (float)i / ArcSegments), 0f) * fwd;
+                float r = detectionRange;
+                foreach (var wh in Physics.RaycastAll(groundOrigin + Vector3.up * 0.45f, dir, detectionRange, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    float t = (float)i / ArcSegments;
-                    float ang = Mathf.Lerp(-halfFov, halfFov, t);
-                    Vector3 rayDir = Quaternion.Euler(0f, ang, 0f) * flatFwd;
-                    float r = detectionRange;
-                    var wallHits = Physics.RaycastAll(groundOrigin + Vector3.up * 0.45f, rayDir, detectionRange, ~0, QueryTriggerInteraction.Ignore);
-                    for (int k = 0; k < wallHits.Length; k++)
-                    {
-                        var wh = wallHits[k];
-                        if (wh.transform.root == transform.root) continue;
-                        if (wh.distance < r) r = Mathf.Max(0.5f, wh.distance);
-                    }
-                    _coneArc.SetPosition(i + 1, groundOrigin + rayDir * r);
+                    if (wh.transform.root == transform.root || IsIgnored(wh.transform)) continue;
+                    if (wh.distance < r) r = Mathf.Max(0.5f, wh.distance);
                 }
+                _coneArc.SetPosition(i + 1, groundOrigin + dir * r);
             }
         }
     }

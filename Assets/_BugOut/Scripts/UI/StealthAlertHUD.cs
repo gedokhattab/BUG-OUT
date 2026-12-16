@@ -1,29 +1,28 @@
 using System.Collections;
 using BugOut.Core;
 using BugOut.Player;
+using BugOut.World;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
 
 namespace BugOut.UI
 {
     /// <summary>
-    /// Persistent stealth HUD showing the 3-pip alert meter, spotted banners, and player checkpoint resets.
+    /// Persistent stealth HUD: half-pip Heat bar (0.0..3.0), status/alert banners,
+    /// 3/3 Guard Pursuit dispatch, and full-run BUSTED screen restarting from Level 1.
     /// </summary>
     public class StealthAlertHUD : MonoBehaviour
     {
         public static StealthAlertHUD Instance { get; private set; }
 
-        private Label _alertLabel;
-        private VisualElement _pipContainer;
-        private VisualElement _banner;
-        private Label _bannerTitle;
-        private Label _bannerBody;
-
-        private Vector3 _spawnPosition;
-        private Quaternion _spawnRotation = Quaternion.identity;
-        private bool _hasSpawn;
+        private Label _alertLabel, _bannerTitle, _bannerBody, _bustedGuard, _bustedReason;
+        private VisualElement _pipRow, _banner, _bustedBackdrop;
         private Coroutine _bannerRoutine;
-        private bool _resetting;
+        private bool _lockdownDispatched, _bustedOpen;
+
+        public bool IsBustedOpen => _bustedOpen;
 
         public static StealthAlertHUD EnsureInstance()
         {
@@ -39,109 +38,141 @@ namespace BugOut.UI
             Instance = this;
             DontDestroyOnLoad(gameObject);
             BuildUI();
+
             var gs = GameStateManager.EnsureInstance();
-            gs.OnAlertChanged -= HandleAlertChanged;
-            gs.OnAlertChanged += HandleAlertChanged;
+            gs.OnAlertChanged -= RefreshPips;
+            gs.OnAlertChanged += RefreshPips;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
             RefreshPips(gs.alertPips, gs.maxAlertPips);
         }
 
         private void OnDestroy()
         {
-            if (GameStateManager.Instance != null)
-                GameStateManager.Instance.OnAlertChanged -= HandleAlertChanged;
+            if (GameStateManager.Instance != null) GameStateManager.Instance.OnAlertChanged -= RefreshPips;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
         }
 
-        public void SetSpawnPoint(Vector3 pos, Quaternion rot)
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            _spawnPosition = pos;
-            _spawnRotation = rot;
-            _hasSpawn = true;
-        }
-
-        public void ReportDetection(string sourceName, string message, bool forceReset = false)
-        {
+            _lockdownDispatched = false;
+            _bustedOpen = false;
+            if (_bustedBackdrop != null) { _bustedBackdrop.style.display = DisplayStyle.None; _bustedBackdrop.pickingMode = PickingMode.Ignore; }
             var gs = GameStateManager.EnsureInstance();
-            gs.AddAlertPip(1);
+            RefreshPips(gs.alertPips, gs.maxAlertPips);
+        }
 
-            bool shouldReset = forceReset || gs.alertPips >= gs.maxAlertPips;
-            string title = shouldReset ? $"{sourceName} // BREACH" : $"{sourceName} // ALERT ({gs.alertPips}/{gs.maxAlertPips})";
-            ShowBanner(title, message, shouldReset ? 2.6f : 2.2f, isAlert: true);
+        public void ReportDetection(string sourceName, string message, bool forceReset = false) =>
+            ReportHeat(forceReset ? GameStateManager.EnsureInstance().maxAlertPips : 1f, sourceName, message);
 
-            if (shouldReset && !_resetting)
+        public void ReportHeat(float delta, string sourceName, string message)
+        {
+            if (_bustedOpen) return;
+            var gs = GameStateManager.EnsureInstance();
+            gs.AddAlertPip(delta);
+
+            if (gs.IsMaxAlert) DispatchLockdownPursuit($"{sourceName} pushed Tower Heat to {gs.alertPips:0.#}/{gs.maxAlertPips:0.#}!");
+            else ShowBanner($"{sourceName} // HEAT {gs.alertPips:0.#}/{gs.maxAlertPips:0.#}", message, 2.5f, true);
+        }
+
+        private void DispatchLockdownPursuit(string reason)
+        {
+            if (_lockdownDispatched || _bustedOpen) return;
+            _lockdownDispatched = true;
+
+            if (TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen) TerminalUIController.Instance.CloseTerminal();
+            if (IntelOverlayUI.Instance != null && IntelOverlayUI.Instance.IsOpen) IntelOverlayUI.Instance.Close();
+            if (BugOutGuardAI.DispatchFloorEnforcer(reason)) return;
+
+            string sn = SceneManager.GetActiveScene().name;
+            string who = sn.Contains("Level1") ? "HARU SATO" : (sn.Contains("Level2") ? "ARTHUR PENDELTON" : "AGENT FRANKIE RUSSO");
+            ShowAlertBanner($"LOCKDOWN // {who} INBOUND", reason, 2.0f);
+            StartCoroutine(FallbackBust(0.9f, who, reason));
+        }
+
+        private IEnumerator FallbackBust(float delay, string who, string reason)
+        {
+            yield return new WaitForSeconds(delay);
+            if (!_bustedOpen) ShowBustedScreen(who, reason);
+        }
+
+        public void ShowBustedScreen(string guardName, string reason)
+        {
+            if (_bustedOpen) return;
+            if (_bustedBackdrop == null) BuildUI();
+            _bustedOpen = true;
+
+            if (TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen) TerminalUIController.Instance.CloseTerminal();
+            if (IntelOverlayUI.Instance != null && IntelOverlayUI.Instance.IsOpen) IntelOverlayUI.Instance.Close();
+
+            var gs = GameStateManager.EnsureInstance();
+            if (!gs.IsMaxAlert) gs.AddAlertPip(gs.maxAlertPips);
+
+            _bustedGuard.text = $"APPREHENDED BY {guardName.ToUpperInvariant()}";
+            _bustedReason.text = $"{reason}\n\nYour badge has been confiscated and security escorted you out of Vance Tower.";
+            _bustedBackdrop.style.display = DisplayStyle.Flex;
+            _bustedBackdrop.pickingMode = PickingMode.Position;
+
+            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
+            if (walker != null) walker.SetInputLocked(true, unlockCursor: true);
+            UnityEngine.Cursor.lockState = CursorLockMode.None;
+            UnityEngine.Cursor.visible = true;
+        }
+
+        private void RestartHeist()
+        {
+            _bustedOpen = _lockdownDispatched = false;
+            if (_bustedBackdrop != null) { _bustedBackdrop.style.display = DisplayStyle.None; _bustedBackdrop.pickingMode = PickingMode.Ignore; }
+            GameStateManager.EnsureInstance().ResetEntireRun();
+            TerminalUIController.Instance?.ClearAllDrafts();
+            UnityEngine.Cursor.lockState = CursorLockMode.Locked;
+            UnityEngine.Cursor.visible = false;
+            SceneManager.LoadScene("Level1_Lobby");
+        }
+
+        private void Update()
+        {
+            if (!_bustedOpen) return;
+            var kb = Keyboard.current;
+            if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame))
+                RestartHeist();
+        }
+
+        public void ShowStatusBanner(string title, string msg, float dur = 3.5f) => ShowBanner(title, msg, dur, false);
+        public void ShowAlertBanner(string title, string msg, float dur = 3.0f) => ShowBanner(title, msg, dur, true);
+
+        private void RefreshPips(float pips, float maxPips)
+        {
+            if (_alertLabel == null || _pipRow == null) return;
+            _alertLabel.text = $"HEAT {pips:0.#}/{maxPips:0.#}";
+            Color c = pips <= 0.01f ? new Color(0f, 0.94f, 1f) : (pips < maxPips - 0.01f ? new Color(1f, 0.6f, 0f) : new Color(1f, 0f, 0.3f));
+            _alertLabel.style.color = c;
+
+            _pipRow.Clear();
+            int slots = Mathf.RoundToInt(maxPips);
+            for (int i = 0; i < slots; i++)
             {
-                StartCoroutine(ResetPlayerRoutine(gs));
+                var slot = new VisualElement();
+                slot.AddToClassList("hud-pip-slot");
+                float fill = Mathf.Clamp01(pips - i);
+                if (fill > 0.01f)
+                {
+                    var bar = new VisualElement();
+                    bar.style.width = Length.Percent(fill * 100f);
+                    bar.style.height = Length.Percent(100f);
+                    bar.style.backgroundColor = c;
+                    slot.Add(bar);
+                }
+                _pipRow.Add(slot);
             }
         }
 
-        public void ShowStatusBanner(string title, string message, float duration = 3.5f)
-        {
-            ShowBanner(title, message, duration, isAlert: false);
-        }
-
-        private IEnumerator ResetPlayerRoutine(GameStateManager gs)
-        {
-            _resetting = true;
-            var player = GameObject.Find("Player_1stPerson");
-            var walker = player != null ? player.GetComponent<BugOutFirstPersonWalker>() : null;
-            if (walker != null) walker.SetInputLocked(true, unlockCursor: false);
-
-            yield return new WaitForSeconds(1.1f);
-
-            if (player != null && _hasSpawn)
-            {
-                var cc = player.GetComponent<CharacterController>();
-                if (cc != null) cc.enabled = false;
-                player.transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
-                if (cc != null) cc.enabled = true;
-            }
-
-            gs.ResetRoomAlert();
-            if (walker != null) walker.SetInputLocked(false);
-            _resetting = false;
-        }
-
-        private void HandleAlertChanged(int pips, int maxPips) => RefreshPips(pips, maxPips);
-
-        private void RefreshPips(int pips, int maxPips)
-        {
-            if (_alertLabel == null || _pipContainer == null) return;
-
-            _alertLabel.text = $"ALERT {pips}/{maxPips}";
-            Color accent = pips <= 0
-                ? new Color(0f, 0.94f, 1f, 1f)
-                : (pips < maxPips ? new Color(1f, 0.6f, 0f, 1f) : new Color(1f, 0f, 0.3f, 1f));
-            _alertLabel.style.color = accent;
-
-            _pipContainer.Clear();
-            for (int i = 0; i < maxPips; i++)
-            {
-                var pip = new VisualElement();
-                pip.style.width = 22;
-                pip.style.height = 8;
-                pip.style.marginRight = 5;
-                pip.style.borderTopLeftRadius = 2;
-                pip.style.borderTopRightRadius = 2;
-                pip.style.borderBottomLeftRadius = 2;
-                pip.style.borderBottomRightRadius = 2;
-                pip.style.backgroundColor = i < pips
-                    ? new StyleColor(accent)
-                    : new StyleColor(new Color(0.15f, 0.22f, 0.28f, 0.7f));
-                _pipContainer.Add(pip);
-            }
-        }
-
-        private void ShowBanner(string title, string body, float duration, bool isAlert = true)
+        private void ShowBanner(string title, string body, float duration, bool isAlert)
         {
             if (_banner == null) BuildUI();
-            _banner.style.backgroundColor = isAlert
-                ? new Color(0.14f, 0.02f, 0.05f, 0.92f)
-                : new Color(0.02f, 0.10f, 0.09f, 0.92f);
-            _banner.style.borderLeftColor = isAlert
-                ? new Color(1f, 0f, 0.3f, 1f)
-                : new Color(0f, 1f, 0.4f, 1f);
-            _bannerTitle.style.color = isAlert
-                ? new Color(1f, 0.25f, 0.42f, 1f)
-                : new Color(0f, 1f, 0.45f, 1f);
+            _banner.style.backgroundColor = isAlert ? new Color(0.14f, 0.02f, 0.05f, 0.94f) : new Color(0.02f, 0.10f, 0.09f, 0.94f);
+            _banner.style.borderLeftColor = isAlert ? new Color(1f, 0f, 0.3f) : new Color(0f, 1f, 0.4f);
+            _bannerTitle.style.color = isAlert ? new Color(1f, 0.25f, 0.42f) : new Color(0f, 1f, 0.45f);
             _bannerTitle.text = title;
             _bannerBody.text = body;
             _banner.style.display = DisplayStyle.Flex;
@@ -150,70 +181,67 @@ namespace BugOut.UI
             _bannerRoutine = StartCoroutine(HideBannerAfter(duration));
         }
 
-        private IEnumerator HideBannerAfter(float seconds)
-        {
-            yield return new WaitForSeconds(seconds);
-            if (_banner != null) _banner.style.display = DisplayStyle.None;
-        }
+        private IEnumerator HideBannerAfter(float s) { yield return new WaitForSeconds(s); if (_banner != null) _banner.style.display = DisplayStyle.None; }
 
         private void BuildUI()
         {
-            var doc = BugOutUIToolkitHelper.AttachRuntimeDocument(gameObject, sortingOrder: 120f);
-            var root = doc.rootVisualElement;
+            var root = BugOutUIToolkitHelper.AttachRuntimeDocument(gameObject, sortingOrder: 130f).rootVisualElement;
 
-            var hudBox = new VisualElement();
-            hudBox.pickingMode = PickingMode.Ignore;
-            hudBox.style.position = Position.Absolute;
-            hudBox.style.top = 20;
-            hudBox.style.left = 24;
-            hudBox.style.paddingLeft = 14;
-            hudBox.style.paddingRight = 14;
-            hudBox.style.paddingTop = 10;
-            hudBox.style.paddingBottom = 10;
-            hudBox.style.backgroundColor = new Color(0.03f, 0.05f, 0.08f, 0.78f);
-            hudBox.style.borderLeftWidth = 3;
-            hudBox.style.borderLeftColor = new Color(0f, 0.94f, 1f, 0.9f);
+            var hudBox = new VisualElement { pickingMode = PickingMode.Ignore };
+            hudBox.AddToClassList("hud-heat-box");
             root.Add(hudBox);
 
-            _alertLabel = new Label("ALERT 0/3");
-            _alertLabel.style.fontSize = 14;
-            _alertLabel.style.marginBottom = 6;
+            _alertLabel = new Label("HEAT 0/3");
+            _alertLabel.AddToClassList("hud-heat-label");
             BugOutUIToolkitHelper.ApplyFont(_alertLabel, BugOutUIToolkitHelper.MonoBold);
             hudBox.Add(_alertLabel);
 
-            _pipContainer = new VisualElement();
-            _pipContainer.style.flexDirection = FlexDirection.Row;
-            hudBox.Add(_pipContainer);
+            _pipRow = new VisualElement();
+            _pipRow.AddToClassList("hud-pip-row");
+            hudBox.Add(_pipRow);
 
-            _banner = new VisualElement();
-            _banner.pickingMode = PickingMode.Ignore;
-            _banner.style.display = DisplayStyle.None;
-            _banner.style.position = Position.Absolute;
-            _banner.style.top = 24;
-            _banner.style.alignSelf = Align.Center;
-            _banner.style.minWidth = 420;
-            _banner.style.maxWidth = 680;
-            _banner.style.paddingLeft = 18;
-            _banner.style.paddingRight = 18;
-            _banner.style.paddingTop = 12;
-            _banner.style.paddingBottom = 12;
-            _banner.style.backgroundColor = new Color(0.14f, 0.02f, 0.05f, 0.92f);
-            _banner.style.borderLeftWidth = 4;
-            _banner.style.borderLeftColor = new Color(1f, 0f, 0.3f, 1f);
+            _banner = new VisualElement { pickingMode = PickingMode.Ignore };
+            _banner.AddToClassList("hud-banner");
             root.Add(_banner);
 
             _bannerTitle = new Label();
-            _bannerTitle.style.fontSize = 15;
-            _bannerTitle.style.color = new Color(1f, 0.25f, 0.42f, 1f);
-            _bannerTitle.style.marginBottom = 4;
+            _bannerTitle.AddToClassList("hud-banner-title");
             BugOutUIToolkitHelper.ApplyFont(_bannerTitle, BugOutUIToolkitHelper.MonoBold);
             _banner.Add(_bannerTitle);
 
             _bannerBody = new Label();
-            _bannerBody.style.fontSize = 13;
-            _bannerBody.style.color = new Color(0.92f, 0.96f, 1f, 1f);
-            _bannerBody.style.whiteSpace = WhiteSpace.Normal;
+            _bannerBody.AddToClassList("hud-banner-body");
             _banner.Add(_bannerBody);
+
+            _bustedBackdrop = new VisualElement { pickingMode = PickingMode.Ignore };
+            _bustedBackdrop.AddToClassList("bugout-backdrop");
+            _bustedBackdrop.AddToClassList("theme-damon");
+            _bustedBackdrop.AddToClassList("busted-backdrop");
+            root.Add(_bustedBackdrop);
+
+            var card = new VisualElement();
+            card.AddToClassList("intel-card");
+            card.AddToClassList("busted-card");
+            _bustedBackdrop.Add(card);
+
+            var title = new Label("BUSTED // SECURITY TERMINATION");
+            title.AddToClassList("busted-title");
+            BugOutUIToolkitHelper.ApplyFont(title, BugOutUIToolkitHelper.MonoBold);
+            card.Add(title);
+
+            _bustedGuard = new Label();
+            _bustedGuard.AddToClassList("busted-guard");
+            BugOutUIToolkitHelper.ApplyFont(_bustedGuard, BugOutUIToolkitHelper.MonoBold);
+            card.Add(_bustedGuard);
+
+            _bustedReason = new Label();
+            _bustedReason.AddToClassList("busted-reason");
+            card.Add(_bustedReason);
+
+            var btn = new Button(RestartHeist) { text = "RESTART HEIST — LEVEL 1 [ENTER / R]" };
+            btn.AddToClassList("btn"); btn.AddToClassList("btn-submit"); btn.AddToClassList("busted-btn");
+            BugOutUIToolkitHelper.ApplyFont(btn, BugOutUIToolkitHelper.MonoBold);
+            card.Add(btn);
         }
     }
 }

@@ -212,3 +212,28 @@
 .intel-body { font-size: 17px; color: rgb(228, 240, 248); white-space: normal; }
 .intel-footer-row { flex-direction: row; align-items: center; justify-content: space-between; flex-shrink: 0; }
 .intel-footer-tag { font-size: 14px; -unity-font-style: bold; color: rgb(156, 186, 206); flex-grow: 1; margin-right: 16px; }
+
+/* ---------- Stealth Heat HUD & BUSTED Overlay ---------- */
+.hud-heat-box {
+    position: absolute; top: 20px; left: 24px;
+    padding: 10px 14px;
+    background-color: rgba(8, 13, 20, 0.80);
+    border-left-width: 3px; border-left-color: rgba(0, 240, 255, 0.90);
+}
+.hud-heat-label { font-size: 14px; margin-bottom: 6px; }
+.hud-pip-row { flex-direction: row; }
+.hud-pip-slot { width: 26px; height: 9px; margin-right: 5px; overflow: hidden; border-radius: 2px; background-color: rgba(36, 51, 66, 0.75); }
+
+.hud-banner {
+    display: none; position: absolute; top: 24px; align-self: center;
+    min-width: 420px; max-width: 680px; padding: 12px 18px; border-left-width: 4px;
+}
+.hud-banner-title { font-size: 15px; margin-bottom: 4px; }
+.hud-banner-body { font-size: 13px; color: rgb(235, 245, 255); white-space: normal; }
+
+.busted-backdrop { display: none; background-color: rgba(20, 3, 8, 0.88); }
+.busted-card { width: 640px; align-items: center; }
+.busted-title { font-size: 28px; color: rgb(255, 36, 92); margin-bottom: 8px; }
+.busted-guard { font-size: 16px; color: rgb(255, 166, 184); margin-bottom: 16px; }
+.busted-reason { font-size: 15px; color: rgb(235, 245, 255); white-space: normal; -unity-text-align: middle-center; margin-bottom: 24px; }
+.busted-btn { height: 46px; padding: 0 28px; }

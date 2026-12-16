@@ -321,28 +321,7 @@ namespace BugOut.UI
         {
             if (_activeSpec == null) return;
             SaveCurrentDraft();
-            string code = _codeField.value ?? "";
-
-            if (OnCodeSubmitted != null)
-            {
-                OnCodeSubmitted.Invoke(_activeTerminal, _activeSpec.Id, code, _usingEasyWipeTab);
-                return;
-            }
-
-            string requiredFn = _usingEasyWipeTab ? "def wipe(" : "def solve(";
-            if (!code.Contains(requiredFn))
-            {
-                SetVerdictOutput("SYNTAX CHECK // MISSING FUNCTION",
-                    $"Define `{requiredFn}...)` in the editor on the left before submitting.",
-                    new Color(1f, 0.25f, 0.35f));
-                return;
-            }
-
-            int tokens = BugOutTaskCatalog.CountPythonTokens(code);
-            string who = _activeSpec.IsDamonVoice ? "DAMON" : "IRIS";
-            SetVerdictOutput($"CAPTURED // SIZE = {tokens} TOKENS (Par ≈ {_activeSpec.ParTokens})",
-                $"{who}: Code received cleanly! Next up: Milestone 2 will run this against hidden tests.",
-                new Color(0f, 1f, 0.55f));
+            OnCodeSubmitted?.Invoke(_activeTerminal, _activeSpec.Id, _codeField.value ?? "", _usingEasyWipeTab);
         }
 
         private void SetCheatSheetVisible(bool visible)
@@ -355,6 +334,8 @@ namespace BugOut.UI
         {
             if (_activeSpec != null && _codeField != null) _drafts[GetDraftKey()] = _codeField.value ?? "";
         }
+
+        public void ClearAllDrafts() => _drafts.Clear();
 
         private string GetDraftKey() => $"{_activeSpec.Id}_{(_usingEasyWipeTab ? "wipe" : "main")}";
 
