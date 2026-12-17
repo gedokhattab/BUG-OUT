@@ -11,12 +11,23 @@ namespace BugOut.Interaction
         public bool isCrimsonTheme;
         public string unlocksExploitId = "";
 
-        public bool CanInteract => true;
+        private bool IsRemovableProp => !gameObject.name.Contains("Monitor") && !gameObject.name.Contains("Whiteboard");
+        public bool CanInteract => gameObject.activeSelf;
+
+        private void Start()
+        {
+            if (IsRemovableProp && GameManager.Instance != null && GameManager.Instance.HasIntel(cardHeader))
+                gameObject.SetActive(false);
+        }
 
         public void Interact(PlayerInteract interactor)
         {
-            GameManager.EnsureInstance().UnlockExploit(unlocksExploitId);
-            IntelUI.EnsureInstance().ShowCard(cardHeader, cardBody, isCrimsonTheme, interactor.Walker);
+            var gs = GameManager.EnsureInstance();
+            gs.UnlockExploit(unlocksExploitId);
+            gs.CollectIntel(cardHeader, cardBody);
+            string extra = !string.IsNullOrEmpty(unlocksExploitId) ? "  [EXPLOIT UNLOCKED]" : "";
+            AlertHUD.EnsureInstance().ShowStatusBanner("INTEL COLLECTED" + extra, $"{cardHeader} — open any Terminal -> INTEL / BADGES tab to read.", 2.8f);
+            if (IsRemovableProp) gameObject.SetActive(false);
         }
     }
 }

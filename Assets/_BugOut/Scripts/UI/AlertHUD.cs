@@ -25,7 +25,7 @@ namespace BugOut.UI
         private Button _modBtn;
         private VisualElement _pipRow, _banner, _modalBackdrop;
         private Coroutine _bannerRoutine;
-        private bool _lockdownDispatched, _bustedOpen, _endingOpen;
+        private bool _lockdownDispatched, _bustedOpen, _endingOpen, _fullResetOnConfirm;
 
         public static AlertHUD EnsureInstance()
         {
@@ -77,7 +77,6 @@ namespace BugOut.UI
             if (_lockdownDispatched || _bustedOpen) return;
             _lockdownDispatched = true;
             if (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen) TerminalUI.Instance.CloseTerminal();
-            if (IntelUI.Instance != null && IntelUI.Instance.IsOpen) IntelUI.Instance.Close();
             if (GuardAI.DispatchFloorEnforcer(reason)) return;
 
             string sn = SceneManager.GetActiveScene().name;
@@ -95,17 +94,22 @@ namespace BugOut.UI
             if (_modalBackdrop == null) BuildUI();
             _bustedOpen = true;
             if (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen) TerminalUI.Instance.CloseTerminal();
-            if (IntelUI.Instance != null && IntelUI.Instance.IsOpen) IntelUI.Instance.Close();
 
             var gs = GameManager.EnsureInstance();
             if (!gs.IsMaxAlert) gs.AddAlertPip(gs.maxAlertPips);
+            _fullResetOnConfirm = gs.RegisterBust();
+            int left = Mathf.Max(0, GameManager.MaxBusts - gs.bustsCount);
 
             _modalBackdrop.EnableInClassList("theme-damon", true);
-            _modTitle.text = "BUSTED // SECURITY TERMINATION";
+            _modTitle.text = _fullResetOnConfirm
+                ? $"BUSTED // {gs.bustsCount}/{GameManager.MaxBusts} STRIKES — LOCKOUT"
+                : $"BUSTED // STRIKE {gs.bustsCount}/{GameManager.MaxBusts}";
             _modTitle.style.color = new Color(1f, 0.14f, 0.36f);
             _modGuard.text = $"APPREHENDED BY {guardName.ToUpperInvariant()}";
-            _modReason.text = $"{reason}\n\nYour badge has been confiscated and security escorted you out of Vance Tower.";
-            _modBtn.text = "RESTART HEIST — LEVEL 1 [ENTER / R]";
+            _modReason.text = _fullResetOnConfirm
+                ? $"{reason}\n\n3 busts reached — badge revoked! Restarting heist from Level 1."
+                : $"{reason}\n\nCheckpoint active: retry this level ({left} strike{(left == 1 ? "" : "s")} left before returning to Level 1).";
+            _modBtn.text = _fullResetOnConfirm ? "RESTART HEIST — LEVEL 1 [ENTER / R]" : "RETRY LEVEL CHECKPOINT [ENTER / R]";
             AudioManager.EnsureInstance().PlayGuardBusted();
             OpenModal();
         }
@@ -122,6 +126,7 @@ namespace BugOut.UI
 
         private void PresentEndingModal(bool savedIris)
         {
+            _fullResetOnConfirm = true;
             _modalBackdrop.EnableInClassList("theme-damon", !savedIris);
             _modTitle.text = savedIris ? "MISSION COMPLETE // IRIS SAVED" : "MISSION COMPLETE // TOTAL WIPE";
             _modTitle.style.color = savedIris ? new Color(0f, 0.94f, 1f) : new Color(1f, 0.45f, 0.2f);
@@ -147,10 +152,21 @@ namespace BugOut.UI
             _bustedOpen = _endingOpen = _lockdownDispatched = false;
             UIH.SetVisible(_modalBackdrop, false);
             Time.timeScale = 1f; AudioListener.pause = false;
-            GameManager.EnsureInstance().ResetEntireRun();
-            TerminalUI.Instance?.ClearAllDrafts();
+            var gs = GameManager.EnsureInstance();
             UIH.SetCursor(false);
-            SceneManager.LoadScene("Level1_Lobby");
+
+            if (_fullResetOnConfirm)
+            {
+                gs.ResetEntireRun();
+                TerminalUI.Instance?.ClearAllDrafts();
+                SceneManager.LoadScene("Level1_Lobby");
+            }
+            else
+            {
+                string cur = SceneManager.GetActiveScene().name;
+                gs.ResetLevelCheckpoint(cur);
+                SceneManager.LoadScene(cur);
+            }
         }
 
         private void Update()

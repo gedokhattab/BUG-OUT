@@ -35,6 +35,7 @@ namespace BugOut.UI
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this; DontDestroyOnLoad(gameObject);
+            AudioListener.volume = PlayerPrefs.GetFloat("BugOut_Volume", 1f);
             BuildUI();
             UIH.SetOrder(_doc, -10f);
         }
@@ -110,7 +111,6 @@ namespace BugOut.UI
         {
             bool otherOpen = CutscenePlayer.IsAnyPlaying
                 || (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen)
-                || (IntelUI.Instance != null && IntelUI.Instance.IsOpen)
                 || (AlertHUD.Instance != null && (AlertHUD.Instance.IsBustedOpen || AlertHUD.Instance.IsEndingOpen));
 
             var kb = Keyboard.current;
@@ -135,6 +135,21 @@ namespace BugOut.UI
             _startBtn = UIH.Btn(card, "START", Close, "btn", "menu-btn", "btn-submit");
             UIH.Btn(card, "RESTART", OnRestartClicked, "btn", "menu-btn");
             UIH.Btn(card, "EXIT", QuitGame, "btn", "menu-btn", "btn-exit");
+
+            var volRow = UIH.Box(card);
+            volRow.style.flexDirection = FlexDirection.Row; volRow.style.alignItems = Align.Center; volRow.style.marginTop = 10f;
+            var volLbl = UIH.Lbl(volRow, $"VOLUME {Mathf.RoundToInt(AudioListener.volume * 100f)}%", true);
+            volLbl.style.width = 130f; volLbl.style.fontSize = 13f; volLbl.style.color = new Color(0f, 0.94f, 1f);
+            var volSlider = new Slider(0f, 1f) { value = AudioListener.volume };
+            volSlider.style.flexGrow = 1f;
+            volSlider.RegisterValueChangedCallback(e =>
+            {
+                AudioListener.volume = e.newValue;
+                PlayerPrefs.SetFloat("BugOut_Volume", e.newValue);
+                volLbl.text = $"VOLUME {Mathf.RoundToInt(e.newValue * 100f)}%";
+            });
+            volRow.Add(volSlider);
+
             UIH.Lbl(card, "WASD Move  |  Shift Sprint  |  Ctrl/C Crouch  |  Q/E Lean\nLeft-Click Interact  |  ESC Pause Menu", false, "menu-controls");
         }
     }

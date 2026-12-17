@@ -26,15 +26,19 @@ namespace BugOut.World
         private void Awake()
         {
             if (eyeOrigin == null) eyeOrigin = transform;
-            if (!createVisualCone) return;
+        }
+
+        private void EnsureLight()
+        {
+            if (_spotLight != null || !createVisualCone) return;
+            if (eyeOrigin == null) eyeOrigin = transform;
             _spotLight = eyeOrigin.GetComponentInChildren<Light>();
-            if (_spotLight == null)
-            {
-                var go = new GameObject("VisionCone_SpotLight");
-                go.transform.SetParent(eyeOrigin, false);
-                _spotLight = go.AddComponent<Light>();
-                _spotLight.type = LightType.Spot; _spotLight.intensity = 12f; _spotLight.shadows = LightShadows.None;
-            }
+            if (_spotLight != null) return;
+            var go = new GameObject("VisionCone_SpotLight");
+            go.transform.SetParent(eyeOrigin, false);
+            if (eyeOrigin.localRotation == Quaternion.identity) go.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            _spotLight = go.AddComponent<Light>();
+            _spotLight.type = LightType.Spot; _spotLight.intensity = 12f; _spotLight.shadows = LightShadows.None;
         }
 
         public bool Evaluate(out bool isSeeingPlayer)
@@ -86,6 +90,7 @@ namespace BugOut.World
 
         private void UpdateLight(bool triggered)
         {
+            EnsureLight();
             if (_spotLight == null) return;
             _spotLight.enabled = isActive;
             _spotLight.color = (triggered || _cooldownTimer > 0f) ? alertColor : Color.Lerp(idleColor, warnColor, SuspicionRatio);

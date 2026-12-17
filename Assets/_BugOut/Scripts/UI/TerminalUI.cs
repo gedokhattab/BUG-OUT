@@ -21,16 +21,17 @@ namespace BugOut.UI
         public bool IsOpen { get; private set; }
 
         private VisualElement _backdrop, _dualChoiceBar, _exploitBanner, _verdictBox;
-        private Label _titleLbl, _subLbl, _tokenLbl, _promptLbl, _exploitLbl, _hintLbl, _verdictHead, _verdictDet;
-        private Button _tabPurgeBtn, _tabWipeBtn, _submitBtn, _resetBtn;
+        private Label _titleLbl, _subLbl, _tokenLbl, _promptLbl, _exploitLbl, _hintLbl, _verdictHead, _verdictDet, _cheatLbl;
+        private Button _tabPurgeBtn, _tabWipeBtn, _submitBtn, _resetBtn, _promptTabBtn, _intelTabBtn;
         private TextField _codeField;
         private ScrollView _cheatSheet, _promptScroll, _hintScroll;
 
         private Terminal _activeTerminal;
         private TaskSpec _activeSpec;
         private PlayerMovement _walker;
-        private bool _usingEasyWipeTab;
+        private bool _usingEasyWipeTab, _showingIntel;
         private int _openedFrame;
+        private float _fontSize = 15f;
         private readonly Dictionary<string, string> _drafts = new Dictionary<string, string>();
         private string _prevCodeText = "";
 
@@ -182,9 +183,8 @@ namespace BugOut.UI
                 _tabWipeBtn.EnableInClassList("choice-tab--wipe-active", _usingEasyWipeTab);
             }
 
-            string body = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternatePromptBody) ? _activeSpec.AlternatePromptBody : _activeSpec.PromptBody;
-            _promptLbl.text = $"{body}\n\n--- SAMPLE ---\n{_activeSpec.SampleBlock}\n\n--- CONSTRAINTS ---\n{_activeSpec.ConstraintsText}";
-            _promptScroll.scrollOffset = Vector2.zero;
+            _showingIntel = false;
+            RefreshRightPanel();
 
             bool hasExp = !string.IsNullOrEmpty(_activeSpec.ExploitId);
             _exploitBanner.style.display = hasExp ? DisplayStyle.Flex : DisplayStyle.None;
@@ -245,6 +245,54 @@ namespace BugOut.UI
             OnCodeSubmitted?.Invoke(_activeTerminal, _activeSpec.Id, _codeField.value ?? "", _usingEasyWipeTab);
         }
 
+        private void SwitchRightTab(bool showIntel) { _showingIntel = showIntel; RefreshRightPanel(); }
+
+        private void RefreshRightPanel()
+        {
+            if (_activeSpec == null) return;
+            var intel = GameManager.EnsureInstance().CollectedIntel;
+            _promptTabBtn?.EnableInClassList("choice-tab--purge-active", !_showingIntel);
+            if (_intelTabBtn != null)
+            {
+                _intelTabBtn.text = $"INTEL / BADGES ({intel.Count})";
+                _intelTabBtn.EnableInClassList("choice-tab--purge-active", _showingIntel);
+            }
+
+            if (_showingIntel)
+            {
+                if (intel.Count == 0) _promptLbl.text = "NO INTEL COLLECTED YET.\n\nExplore the floor and click coworker badges, sticky notes, or whiteboards to save them here.";
+                else
+                {
+                    var sb = new System.Text.StringBuilder();
+                    foreach (var item in intel) sb.Append("=== ").Append(item.header).Append(" ===\n").Append(item.body).Append("\n\n");
+                    _promptLbl.text = sb.ToString().TrimEnd();
+                }
+            }
+            else
+            {
+                string body = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternatePromptBody) ? _activeSpec.AlternatePromptBody : _activeSpec.PromptBody;
+                _promptLbl.text = $"{body}\n\n--- SAMPLE ---\n{_activeSpec.SampleBlock}\n\n--- CONSTRAINTS ---\n{_activeSpec.ConstraintsText}";
+            }
+            _promptScroll.scrollOffset = Vector2.zero;
+        }
+
+        private void AdjustFontSize(float delta)
+        {
+            _fontSize = Mathf.Clamp(_fontSize + delta, 12f, 24f);
+            PlayerPrefs.SetFloat("BugOut_FontSize", _fontSize);
+            ApplyFontSize();
+        }
+
+        private void ApplyFontSize()
+        {
+            if (_codeField != null) _codeField.style.fontSize = _fontSize;
+            var inp = _codeField?.Q("unity-text-input"); if (inp != null) inp.style.fontSize = _fontSize;
+            if (_promptLbl != null) _promptLbl.style.fontSize = _fontSize - 1f;
+            if (_hintLbl != null) _hintLbl.style.fontSize = _fontSize - 1f;
+            if (_verdictDet != null) _verdictDet.style.fontSize = _fontSize - 1f;
+            if (_cheatLbl != null) _cheatLbl.style.fontSize = _fontSize - 1f;
+        }
+
         private void SetCheatSheetVisible(bool v) { _cheatSheet.style.display = v ? DisplayStyle.Flex : DisplayStyle.None; if (v) _cheatSheet.scrollOffset = Vector2.zero; }
         private void SaveCurrentDraft() { if (_activeSpec != null && _codeField != null) _drafts[DraftKey()] = _codeField.value ?? ""; }
         public void ClearAllDrafts() => _drafts.Clear();
@@ -260,7 +308,10 @@ namespace BugOut.UI
             var titles = UIH.Box(hdr, "header-titles");
             _titleLbl = UIH.Lbl(titles, "VANCE SYSTEMS // TERMINAL", true, "terminal-title");
             _subLbl = UIH.Lbl(titles, "", false, "terminal-subtitle");
-            UIH.Btn(hdr, "EXIT [ESC]", CloseTerminal, "btn", "btn-exit");
+            var hdrBtns = UIH.Box(hdr); hdrBtns.style.flexDirection = FlexDirection.Row;
+            UIH.Btn(hdrBtns, "A-", () => AdjustFontSize(-2f), "btn").style.marginRight = 6f;
+            UIH.Btn(hdrBtns, "A+", () => AdjustFontSize(2f), "btn").style.marginRight = 10f;
+            UIH.Btn(hdrBtns, "EXIT [ESC]", CloseTerminal, "btn", "btn-exit");
 
             var body = UIH.Box(win, "terminal-body");
             var left = UIH.Box(body, "pane-left");
@@ -277,7 +328,7 @@ namespace BugOut.UI
             shell.Add(_codeField);
 
             _cheatSheet = UIH.Scroll(shell, "cheatsheet-overlay"); _cheatSheet.style.display = DisplayStyle.None;
-            UIH.Lbl(_cheatSheet, TaskCatalog.LanguageCheatSheet, false, "cheatsheet-text");
+            _cheatLbl = UIH.Lbl(_cheatSheet, TaskCatalog.LanguageCheatSheet, false, "cheatsheet-text");
 
             var footer = UIH.Box(left, "left-footer");
             _tokenLbl = UIH.Lbl(footer, "SIZE: 0 tokens", true, "token-counter");
@@ -287,6 +338,10 @@ namespace BugOut.UI
             _submitBtn = UIH.Btn(fBtns, "RUN / SUBMIT", HandleSubmitClicked, "btn", "btn-submit");
 
             var right = UIH.Box(body, "pane-right");
+            var rightTabs = UIH.Box(right, "dual-choice-bar");
+            _promptTabBtn = UIH.Btn(rightTabs, "TASK PROMPT", () => SwitchRightTab(false), "choice-tab", "choice-tab-left");
+            _intelTabBtn = UIH.Btn(rightTabs, "INTEL / BADGES (0)", () => SwitchRightTab(true), "choice-tab");
+
             _promptScroll = UIH.Scroll(right, "prompt-scroll"); _promptLbl = UIH.Lbl(_promptScroll, "", false, "prompt-text");
             _exploitBanner = UIH.Box(right, "exploit-banner"); _exploitLbl = UIH.Lbl(_exploitBanner, "", true, "exploit-text");
 
@@ -298,6 +353,9 @@ namespace BugOut.UI
             _verdictBox = UIH.Box(right, "verdict-box");
             _verdictHead = UIH.Lbl(_verdictBox, "TERMINAL READY", true, "verdict-header");
             _verdictDet = UIH.Lbl(_verdictBox, "", false, "verdict-details");
+
+            _fontSize = PlayerPrefs.GetFloat("BugOut_FontSize", 15f);
+            ApplyFontSize();
         }
     }
 }

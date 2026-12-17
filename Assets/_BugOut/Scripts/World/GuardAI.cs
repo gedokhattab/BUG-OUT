@@ -96,7 +96,6 @@ namespace BugOut.World
             SetVisible(true); State = GuardState.Pursuit; _pursuitElapsed = 0f;
             if (_cone != null) _cone.isActive = false;
             if (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen) TerminalUI.Instance.CloseTerminal();
-            if (IntelUI.Instance != null && IntelUI.Instance.IsOpen) IntelUI.Instance.Close();
 
             PlayAnim("Run");
             AudioManager.EnsureInstance().PlayGuardPursuit();
