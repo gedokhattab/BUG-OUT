@@ -37,6 +37,7 @@ namespace BugOut.Interaction
             bool blocked = (Walker != null && Walker.InputLocked)
                 || ElevatorPortalController.IsAnyAscending
                 || BugOutGuardAI.IsAnyGuardPursuing
+                || BugOutCutscenePlayer.IsAnyPlaying
                 || (BugOutMenuUI.Instance != null && BugOutMenuUI.Instance.IsOpen)
                 || (StealthAlertHUD.Instance != null && (StealthAlertHUD.Instance.IsBustedOpen || StealthAlertHUD.Instance.IsEndingOpen));
             if (blocked)

@@ -66,8 +66,8 @@ namespace BugOut.World
                 _cone.eyeOrigin = eye;
                 _cone.ignoreObstacleRoot = deskToIgnore;
                 _cone.ignoreInputLock = social;
-                _cone.detectionRange = social ? 11.5f : 8.0f;
-                _cone.fieldOfView = social ? 95f : 56f;
+                _cone.detectionRange = social ? 14.5f : 13.5f;
+                _cone.fieldOfView = social ? 105f : 68f;
                 _cone.buildUpSeconds = social ? 99f : 0.7f;
                 _cone.crouchRangeMultiplier = social ? 1.0f : 0.7f;
                 _cone.idleColor = social ? new Color(0f, 0.94f, 1f) : new Color(1f, 0.55f, 0.12f);

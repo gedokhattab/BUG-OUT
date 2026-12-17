@@ -13,8 +13,8 @@ namespace BugOut.World
         public float sweepSpeed = 0.65f;
         public float phaseOffset;
         public string cameraLabel = "SECURITY CAM";
-        public float detectionRange = 8.0f;
-        public float fieldOfView = 48f;
+        public float detectionRange = 11.5f;
+        public float fieldOfView = 54f;
         public float downwardTiltDeg = 42f;
         public float buildUpSeconds = 0.75f;
 

@@ -78,6 +78,7 @@ namespace BugOut.UI
         public void Close()
         {
             if (!IsOpen) return;
+            bool wasTitle = _isTitleMode;
             IsOpen = false;
             _isTitleMode = false;
             SetPanelOrder(-10f);
@@ -100,6 +101,8 @@ namespace BugOut.UI
             {
                 string sn = _pendingLevelAudio;
                 _pendingLevelAudio = "";
+                if (wasTitle && BugOutCutscenePlayer.EnsureInstance().PlayFolder("Intro", () => BugOutAudioManager.EnsureInstance().OnLevelStarted(sn)))
+                    return;
                 BugOutAudioManager.EnsureInstance().OnLevelStarted(sn);
             }
         }
@@ -135,7 +138,8 @@ namespace BugOut.UI
 
         private void Update()
         {
-            bool otherOpen = (TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen)
+            bool otherOpen = BugOutCutscenePlayer.IsAnyPlaying
+                || (TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen)
                 || (IntelOverlayUI.Instance != null && IntelOverlayUI.Instance.IsOpen)
                 || (StealthAlertHUD.Instance != null && (StealthAlertHUD.Instance.IsBustedOpen || StealthAlertHUD.Instance.IsEndingOpen));
 

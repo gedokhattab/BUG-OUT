@@ -899,6 +899,11 @@ MonoBehaviour:
   sweepAngle: 38
   sweepSpeed: 0.65
   phaseOffset: 0
+  cameraLabel: SECURITY CAM
+  detectionRange: 8
+  fieldOfView: 48
+  downwardTiltDeg: 42
+  buildUpSeconds: 0.75
 --- !u!1 &335093435
 GameObject:
   m_ObjectHideFlags: 0
@@ -3131,7 +3136,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 418712b8d0439784b900f1d97ae1391e, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 5.2
+      value: 5.001
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: 418712b8d0439784b900f1d97ae1391e, type: 3}
       propertyPath: m_LocalRotation.w
@@ -3455,6 +3460,7 @@ GameObject:
   - component: {fileID: 1196287254}
   - component: {fileID: 1196287253}
   - component: {fileID: 1196287252}
+  - component: {fileID: 1196287255}
   m_Layer: 0
   m_Name: Lobby_Mirror_Floor
   m_TagString: Untagged
@@ -3555,6 +3561,38 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1196287250}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1196287255
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1196287250}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7a5ac11cc976e418e8d13136b07e1f52, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.AI.Navigation::Unity.AI.Navigation.NavMeshSurface
+  m_SerializedVersion: 0
+  m_AgentTypeID: 0
+  m_CollectObjects: 0
+  m_Size: {x: 10, y: 10, z: 10}
+  m_Center: {x: 0, y: 2, z: 0}
+  m_LayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_UseGeometry: 0
+  m_DefaultArea: 0
+  m_GenerateLinks: 0
+  m_IgnoreNavMeshAgent: 1
+  m_IgnoreNavMeshObstacle: 1
+  m_OverrideTileSize: 0
+  m_TileSize: 256
+  m_OverrideVoxelSize: 0
+  m_VoxelSize: 0.16666667
+  m_MinRegionArea: 2
+  m_NavMeshData: {fileID: 23800000, guid: 5f17c10609aced0409e1b5a51e8fcce6, type: 2}
+  m_BuildHeightMesh: 0
 --- !u!1001 &1329785623
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4146,7 +4184,11 @@ MonoBehaviour:
   walkSpeed: 4.2
   sprintSpeed: 6.8
   crouchSpeed: 2.4
-  slideSpeed: 8.2
+  slideStartSpeed: 10.8
+  slideDuration: 0.65
+  groundAccel: 18
+  groundDecel: 16
+  airAccel: 5.5
   jumpHeight: 1.15
   gravity: -19.62
   standHeight: 1.8
@@ -4159,6 +4201,8 @@ MonoBehaviour:
   mouseSensitivity: 0.14
   leanOffset: 0.38
   leanAngle: 10
+  bobFrequency: 9.5
+  bobAmplitude: 0.032
 --- !u!143 &1701625684
 CharacterController:
   m_ObjectHideFlags: 0

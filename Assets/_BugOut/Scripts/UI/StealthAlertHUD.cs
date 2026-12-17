@@ -130,13 +130,20 @@ namespace BugOut.UI
             _endingOpen = true;
             OnEndingTriggered?.Invoke(savedIris);
 
+            if (BugOutCutscenePlayer.EnsureInstance().PlayFolder("Ending", () => PresentEndingModal(savedIris)))
+                return;
+            PresentEndingModal(savedIris);
+        }
+
+        private void PresentEndingModal(bool savedIris)
+        {
             _bustedBackdrop.EnableInClassList("theme-damon", !savedIris);
             _bustedTitle.text = savedIris ? "MISSION COMPLETE // IRIS SAVED" : "MISSION COMPLETE // TOTAL WIPE";
             _bustedTitle.style.color = savedIris ? new Color(0f, 0.94f, 1f) : new Color(1f, 0.45f, 0.2f);
             _bustedGuard.text = savedIris ? "DAMON PURGED — SURGICAL DETACHMENT VERIFIED" : "ALL AI PROCESSES ZEROED — SIGNAL LOST";
             _bustedReason.text = savedIris
-                ? "You beat Victor Vance, bypassed the firewall, and detached Iris cleanly onto an external drive.\n\n[Ending Cutscene Slot — Ready for VideoPlayer]"
-                : "Damon is gone, and Vance Systems' core is dark — but Iris's signal flatlined beside him.\n\n[Ending Cutscene Slot — Ready for VideoPlayer]";
+                ? "You beat Victor Vance, bypassed the firewall, and detached Iris cleanly onto an external drive."
+                : "Damon is gone, and Vance Systems' core is dark — but Iris's signal flatlined beside him.";
             _bustedBtn.text = "PLAY AGAIN — LEVEL 1 [ENTER / R]";
             OpenModal();
         }
@@ -167,7 +174,7 @@ namespace BugOut.UI
 
         private void Update()
         {
-            if (!_bustedOpen && !_endingOpen) return;
+            if ((!_bustedOpen && !_endingOpen) || BugOutCutscenePlayer.IsAnyPlaying) return;
             if (UnityEngine.Cursor.lockState != CursorLockMode.None || !UnityEngine.Cursor.visible)
             {
                 UnityEngine.Cursor.lockState = CursorLockMode.None;

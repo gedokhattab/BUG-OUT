@@ -148,14 +148,25 @@ namespace BugOut.Core
                 }
             }
 
-            // Arthur Pendelton patrolling bullpen aisles
+            // Arthur Pendelton patrolling bullpen aisles AND behind LeadOffices_Glass_Front (Toby & Nadia's desks)
             if (GameObject.Find("NPC_Arthur_Pendelton") == null)
             {
                 var prefab = Resources.Load<GameObject>("Characters/Arthur_Pendelton");
                 if (prefab != null)
                 {
-                    Vector3[] loop = { new Vector3(-6.2f, 0f, 0f), new Vector3(8.2f, 0f, 0f), new Vector3(8.2f, 0f, -5f), new Vector3(-6.2f, 0f, -5f) };
-                    var go = Object.Instantiate(prefab, loop[1], Quaternion.Euler(0f, -90f, 0f));
+                    Vector3[] loop =
+                    {
+                        new Vector3( 12.8f, 0f, -5.0f),
+                        new Vector3( -7.0f, 0f, -5.0f),
+                        new Vector3( -7.0f, 0f,  0.0f),
+                        new Vector3( 12.8f, 0f,  0.0f),
+                        new Vector3( 12.8f, 0f,  7.3f), // Behind glass (East entry)
+                        new Vector3(  0.0f, 0f,  7.3f), // Behind glass (Toby & Nadia desks)
+                        new Vector3( -9.4f, 0f,  7.3f), // Behind glass (West exit)
+                        new Vector3( -9.4f, 0f,  4.4f), // North bullpen (Teo's desk)
+                        new Vector3( 12.8f, 0f,  4.4f)  // North bullpen (Chloe's desk)
+                    };
+                    var go = Object.Instantiate(prefab, loop[3], Quaternion.Euler(0f, -90f, 0f));
                     go.name = "NPC_Arthur_Pendelton";
                     var ai = Ensure<BugOutGuardAI>(go);
                     ai.guardDisplayName = "ARTHUR PENDELTON";
