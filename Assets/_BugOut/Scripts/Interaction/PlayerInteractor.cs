@@ -1,5 +1,7 @@
 using System;
 using BugOut.Player;
+using BugOut.UI;
+using BugOut.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -32,7 +34,11 @@ namespace BugOut.Interaction
 
         private void Update()
         {
-            if (Walker != null && Walker.InputLocked)
+            bool blocked = (Walker != null && Walker.InputLocked)
+                || ElevatorPortalController.IsAnyAscending
+                || BugOutGuardAI.IsAnyGuardPursuing
+                || (StealthAlertHUD.Instance != null && (StealthAlertHUD.Instance.IsBustedOpen || StealthAlertHUD.Instance.IsEndingOpen));
+            if (blocked)
             {
                 CurrentTarget = null;
                 return;

@@ -65,9 +65,11 @@ namespace BugOut.Judge
         private void OnSubmit(CodingTerminalInteractable terminal, BugOutTaskId taskId, string code, bool easyWipe)
         {
             if (_busy) return;
+            var gs = GameStateManager.EnsureInstance();
+            if (gs.IsTaskSolved(taskId)) return; // Already locked/solved
+
             _busy = true;
             var ui = TerminalUIController.EnsureInstance();
-            var gs = GameStateManager.EnsureInstance();
             var spec = BugOutTaskCatalog.Get(taskId);
 
             string script = Path.Combine(Application.streamingAssetsPath, "Judge", "judge_runner.py");
@@ -90,7 +92,15 @@ namespace BugOut.Judge
                     _busy = false;
                     Color c = v.Passed ? (v.UsedEasyWipe ? new Color(1f, 0.55f, 0.15f) : new Color(0f, 1f, 0.55f)) : new Color(1f, 0.18f, 0.34f);
                     ui.SetVerdictOutput(v.Header, v.Details, c);
-                    if (!v.Passed) StealthAlertHUD.EnsureInstance().ReportHeat(0.5f, "TERMINAL TRACE", $"{v.Header} (+0.5 Heat)");
+                    if (v.Passed)
+                    {
+                        gs.MarkTaskSolved(taskId, v.UsedEasyWipe);
+                        ui.LockActiveTaskAsSolved();
+                    }
+                    else
+                    {
+                        StealthAlertHUD.EnsureInstance().ReportHeat(0.5f, "TERMINAL TRACE", $"{v.Header} (+0.5 Heat)");
+                    }
                     OnTaskJudged?.Invoke(terminal, taskId, v);
                 });
             });

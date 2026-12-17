@@ -13,7 +13,19 @@ namespace BugOut.Interaction
         private Renderer _renderer;
         private Material _mat;
 
-        public bool CanInteract => owner != null && owner.IsUnlocked && !owner.IsAscending;
+        public bool CanInteract
+        {
+            get
+            {
+                if (owner == null || !owner.IsUnlocked || owner.IsAscending) return false;
+                var player = GameObject.Find("Player_1stPerson");
+                if (player == null) return false;
+                // Must be physically standing inside the elevator cab to press GO UP
+                Vector2 p = new Vector2(player.transform.position.x, player.transform.position.z);
+                Vector2 c = new Vector2(owner.transform.position.x, owner.transform.position.z);
+                return Vector2.Distance(p, c) <= 1.65f;
+            }
+        }
 
         private void Awake()
         {

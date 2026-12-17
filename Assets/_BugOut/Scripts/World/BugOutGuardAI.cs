@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using BugOut.Core;
 using BugOut.Player;
 using BugOut.UI;
 using UnityEngine;
@@ -17,6 +18,7 @@ namespace BugOut.World
     public class BugOutGuardAI : MonoBehaviour
     {
         public static readonly List<BugOutGuardAI> ActiveGuards = new List<BugOutGuardAI>();
+        public static bool IsAnyGuardPursuing => ActiveGuards.Exists(g => g != null && g.State == GuardState.Pursuit);
 
         public string guardDisplayName = "ARTHUR PENDELTON";
         public GuardMode mode = GuardMode.OfficePatrol;
@@ -122,6 +124,7 @@ namespace BugOut.World
             if (IntelOverlayUI.Instance != null && IntelOverlayUI.Instance.IsOpen) IntelOverlayUI.Instance.Close();
 
             PlayAnim("Run");
+            BugOutAudioManager.EnsureInstance().PlayGuardPursuit();
             StealthAlertHUD.EnsureInstance().ShowAlertBanner($"PURSUIT // {guardDisplayName} LOCKED ON", reason, 3.2f);
         }
 
@@ -286,6 +289,8 @@ namespace BugOut.World
                 Vector3 eye = player.transform.position + Vector3.up * 1.60f;
                 walker.SetCameraFocus(eye, Quaternion.LookRotation((transform.position + Vector3.up * 1.56f - eye).normalized, Vector3.up));
             }
+            if (mode == GuardMode.DecoyRoom)
+                BugOutAudioManager.EnsureInstance().PlayGuardDecoyBust();
             StealthAlertHUD.EnsureInstance().ShowBustedScreen(guardDisplayName, reason);
         }
 

@@ -23,7 +23,7 @@ namespace BugOut.UI
         private VisualElement _backdrop;
         private Label _topTitleLabel, _topSubtitleLabel;
         private VisualElement _dualChoiceBar;
-        private Button _tabPurgeBtn, _tabWipeBtn;
+        private Button _tabPurgeBtn, _tabWipeBtn, _submitBtn, _resetBtn;
         private TextField _codeField;
         private Label _tokenCountLabel;
         private ScrollView _cheatSheetOverlay, _promptScroll, _hintScroll;
@@ -275,6 +275,13 @@ namespace BugOut.UI
                 code = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternateStarterCode)
                     ? _activeSpec.AlternateStarterCode : _activeSpec.StarterCode;
             }
+            bool solved = gs.IsTaskSolved(_activeSpec.Id);
+            _codeField.isReadOnly = solved;
+            _submitBtn?.SetEnabled(!solved);
+            _resetBtn?.SetEnabled(!solved);
+            _tabPurgeBtn?.SetEnabled(!solved);
+            _tabWipeBtn?.SetEnabled(!solved);
+
             _prevCodeText = code;
             _codeField.SetValueWithoutNotify(code);
             UpdateTokenCounter(code);
@@ -287,10 +294,19 @@ namespace BugOut.UI
 
         private void SwitchChoiceTab(bool easyWipe)
         {
-            if (_usingEasyWipeTab == easyWipe) return;
+            if (_usingEasyWipeTab == easyWipe || (_activeSpec != null && GameStateManager.EnsureInstance().IsTaskSolved(_activeSpec.Id))) return;
             SaveCurrentDraft();
             _usingEasyWipeTab = easyWipe;
             RefreshTaskView();
+        }
+
+        public void LockActiveTaskAsSolved()
+        {
+            if (_codeField != null) _codeField.isReadOnly = true;
+            if (_submitBtn != null) _submitBtn.SetEnabled(false);
+            if (_resetBtn != null) _resetBtn.SetEnabled(false);
+            if (_tabPurgeBtn != null) _tabPurgeBtn.SetEnabled(false);
+            if (_tabWipeBtn != null) _tabWipeBtn.SetEnabled(false);
         }
 
         private void RevealHint(int tier)
@@ -302,14 +318,17 @@ namespace BugOut.UI
                 _hintDisplayLabel.text = "EXTREME MODE: Paid hints are disabled — rely on in-world intel!";
                 return;
             }
-            gs.MarkPaidHintUsed(_activeSpec.Id);
+            if (tier >= 2 && gs.TryChargePaidHint(_activeSpec.Id, tier))
+            {
+                StealthAlertHUD.EnsureInstance().ReportHeat(0.5f, $"HINT T{tier}", "Terminal hint query raised Tower Heat (+0.5 Heat).");
+            }
             _hintDisplayLabel.text = tier == 1 ? _activeSpec.HintTier1 : (tier == 2 ? _activeSpec.HintTier2 : _activeSpec.HintTier3);
             _hintScroll.scrollOffset = Vector2.zero;
         }
 
         private void HandleResetClicked()
         {
-            if (_activeSpec == null) return;
+            if (_activeSpec == null || GameStateManager.EnsureInstance().IsTaskSolved(_activeSpec.Id)) return;
             string fresh = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternateStarterCode)
                 ? _activeSpec.AlternateStarterCode : _activeSpec.StarterCode;
             _drafts[GetDraftKey()] = fresh;
@@ -319,7 +338,7 @@ namespace BugOut.UI
 
         private void HandleSubmitClicked()
         {
-            if (_activeSpec == null) return;
+            if (_activeSpec == null || GameStateManager.EnsureInstance().IsTaskSolved(_activeSpec.Id)) return;
             SaveCurrentDraft();
             OnCodeSubmitted?.Invoke(_activeTerminal, _activeSpec.Id, _codeField.value ?? "", _usingEasyWipeTab);
         }
@@ -384,8 +403,8 @@ namespace BugOut.UI
             _tokenCountLabel = AddLabel(footer, "SIZE: 0 tokens", bold: true, "token-counter");
             var footerBtns = AddBox(footer, "footer-buttons");
             AddBtn(footerBtns, "CHEAT SHEET", () => SetCheatSheetVisible(_cheatSheetOverlay.style.display != DisplayStyle.Flex), "btn");
-            AddBtn(footerBtns, "RESET", HandleResetClicked, "btn");
-            AddBtn(footerBtns, "RUN / SUBMIT", HandleSubmitClicked, "btn", "btn-submit");
+            _resetBtn = AddBtn(footerBtns, "RESET", HandleResetClicked, "btn");
+            _submitBtn = AddBtn(footerBtns, "RUN / SUBMIT", HandleSubmitClicked, "btn", "btn-submit");
 
             // RIGHT PANE (43%): Prompt + Exploit + Hints + Verdict
             var rightPane = AddBox(body, "pane-right");
@@ -396,9 +415,9 @@ namespace BugOut.UI
             _exploitLabel = AddLabel(_exploitBanner, "", bold: true, "exploit-text");
 
             var hintRow = AddBox(rightPane, "hint-row");
-            AddBtn(hintRow, "HINT T1: Concept", () => RevealHint(1), "hint-btn", "hint-btn-spacer");
-            AddBtn(hintRow, "HINT T2: Approach", () => RevealHint(2), "hint-btn", "hint-btn-spacer");
-            AddBtn(hintRow, "HINT T3: Pseudocode", () => RevealHint(3), "hint-btn");
+            AddBtn(hintRow, "HINT T1 (Free)", () => RevealHint(1), "hint-btn", "hint-btn-spacer");
+            AddBtn(hintRow, "HINT T2 (+0.5)", () => RevealHint(2), "hint-btn", "hint-btn-spacer");
+            AddBtn(hintRow, "HINT T3 (+0.5)", () => RevealHint(3), "hint-btn");
 
             _hintScroll = AddScroll(rightPane, "hint-scroll");
             _hintDisplayLabel = AddLabel(_hintScroll, "", bold: false, "hint-text");

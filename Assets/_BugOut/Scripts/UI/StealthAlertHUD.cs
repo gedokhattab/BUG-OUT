@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using BugOut.Core;
 using BugOut.Player;
@@ -17,12 +18,17 @@ namespace BugOut.UI
     {
         public static StealthAlertHUD Instance { get; private set; }
 
-        private Label _alertLabel, _bannerTitle, _bannerBody, _bustedGuard, _bustedReason;
+        /// <summary>Future video cutscene hook: true = Saved Iris ending, false = Total Wipe ending.</summary>
+        public event Action<bool> OnEndingTriggered;
+
+        private Label _alertLabel, _bannerTitle, _bannerBody, _bustedTitle, _bustedGuard, _bustedReason;
+        private Button _bustedBtn;
         private VisualElement _pipRow, _banner, _bustedBackdrop;
         private Coroutine _bannerRoutine;
-        private bool _lockdownDispatched, _bustedOpen;
+        private bool _lockdownDispatched, _bustedOpen, _endingOpen;
 
         public bool IsBustedOpen => _bustedOpen;
+        public bool IsEndingOpen => _endingOpen;
 
         public static StealthAlertHUD EnsureInstance()
         {
@@ -55,8 +61,7 @@ namespace BugOut.UI
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            _lockdownDispatched = false;
-            _bustedOpen = false;
+            _lockdownDispatched = _bustedOpen = _endingOpen = false;
             if (_bustedBackdrop != null) { _bustedBackdrop.style.display = DisplayStyle.None; _bustedBackdrop.pickingMode = PickingMode.Ignore; }
             var gs = GameStateManager.EnsureInstance();
             RefreshPips(gs.alertPips, gs.maxAlertPips);
@@ -98,7 +103,7 @@ namespace BugOut.UI
 
         public void ShowBustedScreen(string guardName, string reason)
         {
-            if (_bustedOpen) return;
+            if (_bustedOpen || _endingOpen) return;
             if (_bustedBackdrop == null) BuildUI();
             _bustedOpen = true;
 
@@ -108,11 +113,38 @@ namespace BugOut.UI
             var gs = GameStateManager.EnsureInstance();
             if (!gs.IsMaxAlert) gs.AddAlertPip(gs.maxAlertPips);
 
+            _bustedBackdrop.EnableInClassList("theme-damon", true);
+            _bustedTitle.text = "BUSTED // SECURITY TERMINATION";
+            _bustedTitle.style.color = new Color(1f, 0.14f, 0.36f);
             _bustedGuard.text = $"APPREHENDED BY {guardName.ToUpperInvariant()}";
             _bustedReason.text = $"{reason}\n\nYour badge has been confiscated and security escorted you out of Vance Tower.";
+            _bustedBtn.text = "RESTART HEIST — LEVEL 1 [ENTER / R]";
+            BugOutAudioManager.EnsureInstance().PlayGuardBusted();
+            OpenModal();
+        }
+
+        public void ShowEndingScreen(bool savedIris)
+        {
+            if (_endingOpen) return;
+            if (_bustedBackdrop == null) BuildUI();
+            _endingOpen = true;
+            OnEndingTriggered?.Invoke(savedIris);
+
+            _bustedBackdrop.EnableInClassList("theme-damon", !savedIris);
+            _bustedTitle.text = savedIris ? "MISSION COMPLETE // IRIS SAVED" : "MISSION COMPLETE // TOTAL WIPE";
+            _bustedTitle.style.color = savedIris ? new Color(0f, 0.94f, 1f) : new Color(1f, 0.45f, 0.2f);
+            _bustedGuard.text = savedIris ? "DAMON PURGED — SURGICAL DETACHMENT VERIFIED" : "ALL AI PROCESSES ZEROED — SIGNAL LOST";
+            _bustedReason.text = savedIris
+                ? "You beat Victor Vance, bypassed the firewall, and detached Iris cleanly onto an external drive.\n\n[Ending Cutscene Slot — Ready for VideoPlayer]"
+                : "Damon is gone, and Vance Systems' core is dark — but Iris's signal flatlined beside him.\n\n[Ending Cutscene Slot — Ready for VideoPlayer]";
+            _bustedBtn.text = "PLAY AGAIN — LEVEL 1 [ENTER / R]";
+            OpenModal();
+        }
+
+        private void OpenModal()
+        {
             _bustedBackdrop.style.display = DisplayStyle.Flex;
             _bustedBackdrop.pickingMode = PickingMode.Position;
-
             var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
             if (walker != null) walker.SetInputLocked(true, unlockCursor: true);
             UnityEngine.Cursor.lockState = CursorLockMode.None;
@@ -121,7 +153,7 @@ namespace BugOut.UI
 
         private void RestartHeist()
         {
-            _bustedOpen = _lockdownDispatched = false;
+            _bustedOpen = _endingOpen = _lockdownDispatched = false;
             if (_bustedBackdrop != null) { _bustedBackdrop.style.display = DisplayStyle.None; _bustedBackdrop.pickingMode = PickingMode.Ignore; }
             GameStateManager.EnsureInstance().ResetEntireRun();
             TerminalUIController.Instance?.ClearAllDrafts();
@@ -132,7 +164,7 @@ namespace BugOut.UI
 
         private void Update()
         {
-            if (!_bustedOpen) return;
+            if (!_bustedOpen && !_endingOpen) return;
             var kb = Keyboard.current;
             if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame))
                 RestartHeist();
@@ -224,10 +256,10 @@ namespace BugOut.UI
             card.AddToClassList("busted-card");
             _bustedBackdrop.Add(card);
 
-            var title = new Label("BUSTED // SECURITY TERMINATION");
-            title.AddToClassList("busted-title");
-            BugOutUIToolkitHelper.ApplyFont(title, BugOutUIToolkitHelper.MonoBold);
-            card.Add(title);
+            _bustedTitle = new Label("BUSTED // SECURITY TERMINATION");
+            _bustedTitle.AddToClassList("busted-title");
+            BugOutUIToolkitHelper.ApplyFont(_bustedTitle, BugOutUIToolkitHelper.MonoBold);
+            card.Add(_bustedTitle);
 
             _bustedGuard = new Label();
             _bustedGuard.AddToClassList("busted-guard");
@@ -238,10 +270,10 @@ namespace BugOut.UI
             _bustedReason.AddToClassList("busted-reason");
             card.Add(_bustedReason);
 
-            var btn = new Button(RestartHeist) { text = "RESTART HEIST — LEVEL 1 [ENTER / R]" };
-            btn.AddToClassList("btn"); btn.AddToClassList("btn-submit"); btn.AddToClassList("busted-btn");
-            BugOutUIToolkitHelper.ApplyFont(btn, BugOutUIToolkitHelper.MonoBold);
-            card.Add(btn);
+            _bustedBtn = new Button(RestartHeist) { text = "RESTART HEIST — LEVEL 1 [ENTER / R]" };
+            _bustedBtn.AddToClassList("btn"); _bustedBtn.AddToClassList("btn-submit"); _bustedBtn.AddToClassList("busted-btn");
+            BugOutUIToolkitHelper.ApplyFont(_bustedBtn, BugOutUIToolkitHelper.MonoBold);
+            card.Add(_bustedBtn);
         }
     }
 }

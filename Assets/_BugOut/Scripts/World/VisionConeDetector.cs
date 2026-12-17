@@ -95,13 +95,6 @@ namespace BugOut.World
                 _cc = p.GetComponent<CharacterController>();
             }
 
-            if (!ignoreInputLock && _walker != null && _walker.InputLocked)
-            {
-                _suspicion = Mathf.Max(0f, _suspicion - Time.deltaTime * decayRate);
-                UpdateVisuals(false);
-                return false;
-            }
-
             isSeeingPlayer = CheckLineOfSight();
             if (isSeeingPlayer)
             {

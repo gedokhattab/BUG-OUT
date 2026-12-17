@@ -63,7 +63,13 @@ namespace BugOut.World
                             Vector2.Distance(new Vector2(p.transform.position.x, p.transform.position.z),
                                              new Vector2(duelTerminal.position.x, duelTerminal.position.z)) <= introTriggerDistance;
                 bool open = TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen;
-                if (near || open) { _introStarted = true; _pointTimer = introPointDuration; Play("PointSeated"); }
+                if (near || open)
+                {
+                    _introStarted = true;
+                    _pointTimer = introPointDuration;
+                    Play("PointSeated");
+                    BugOutAudioManager.EnsureInstance().PlayVictorChallenge();
+                }
                 else Play("SitIdle");
                 return;
             }

@@ -21,6 +21,7 @@ namespace BugOut.World
         public string unlockMessage = "Enter the elevator and click the green UP button to ascend.";
         public bool isDoorOnly;
 
+        public static bool IsAnyAscending { get; private set; }
         public bool IsUnlocked { get; private set; }
         public bool IsAscending { get; private set; }
 
@@ -103,19 +104,32 @@ namespace BugOut.World
         public void TriggerAscend()
         {
             if (!IsUnlocked || IsAscending || string.IsNullOrEmpty(nextSceneName)) return;
-            IsAscending = _closing = true;
+            IsAscending = _closing = IsAnyAscending = true;
+            if (requiredTask == BugOutTaskId.Level2_ElevatorPassword)
+                BugOutAudioManager.EnsureInstance().PlayDamonElevatorTakeover();
             StartCoroutine(AscendRoutine());
         }
 
         private IEnumerator AscendRoutine()
         {
-            StealthAlertHUD.EnsureInstance().ShowStatusBanner("ASCENDING", $"Closing doors — moving to {nextSceneName.Replace("_", " ")}...", 2.0f);
+            bool isFinale = requiredTask == BugOutTaskId.Level3B_FinalChoice;
+            StealthAlertHUD.EnsureInstance().ShowStatusBanner(
+                isFinale ? "EXTRACTING" : "ASCENDING",
+                isFinale ? "Sealing elevator doors — exiting Vance Tower..." : $"Closing doors — moving to {nextSceneName.Replace("_", " ")}...",
+                2.0f);
             yield return new WaitForSeconds(0.85f);
 
             TerminalUIController.EnsureInstance().CloseTerminal();
+            IsAnyAscending = false;
             var gs = GameStateManager.EnsureInstance();
-            if (nextSceneName.Contains("Level1")) gs.ResetEntireRun();
-            else gs.CoolDownOnLevelClear(1f);
+
+            if (isFinale)
+            {
+                StealthAlertHUD.EnsureInstance().ShowEndingScreen(gs.finalChoice != FinalEndingChoice.WipedAll);
+                yield break;
+            }
+
+            gs.CoolDownOnLevelClear(1f);
             SceneManager.LoadScene(nextSceneName);
         }
 

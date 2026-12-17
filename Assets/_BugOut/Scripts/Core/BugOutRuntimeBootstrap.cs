@@ -41,6 +41,7 @@ namespace BugOut.Core
             else if (sn.Contains("Level3")) WireLevel3();
 
             WireSecurityCameras(sn.Contains("Level3"));
+            BugOutAudioManager.EnsureInstance().OnLevelStarted(sn);
         }
 
         private static void WireLevel1()

@@ -10,7 +10,7 @@ namespace BugOut.Interaction
         public bool overrideDamonTheme;
         public Transform customCameraPoint;
 
-        public bool CanInteract => true;
+        public bool CanInteract => !GameStateManager.EnsureInstance().IsTaskSolved(taskId);
 
         public void Interact(PlayerInteractor interactor)
         {
@@ -38,6 +38,8 @@ namespace BugOut.Interaction
             }
 
             TerminalUIController.EnsureInstance().OpenTerminal(this, interactor.Walker, focusPos, focusRot);
+            if (taskId == BugOutTaskId.Level3B_FinalChoice)
+                BugOutAudioManager.EnsureInstance().PlayFinalRackIntro();
         }
 
         private static Transform FindChild(Transform root, string name)
