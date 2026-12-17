@@ -67,6 +67,7 @@ namespace BugOut.UI
             }
             else
             {
+                if (es.transform.parent == null) Object.DontDestroyOnLoad(es.gameObject);
                 uiMod = es.GetComponent<InputSystemUIInputModule>();
                 if (uiMod == null) uiMod = es.gameObject.AddComponent<InputSystemUIInputModule>();
             }

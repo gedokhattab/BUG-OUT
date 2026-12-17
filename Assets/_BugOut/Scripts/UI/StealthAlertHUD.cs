@@ -143,6 +143,7 @@ namespace BugOut.UI
 
         private void OpenModal()
         {
+            if (BugOutMenuUI.Instance != null && BugOutMenuUI.Instance.IsOpen) BugOutMenuUI.Instance.Close();
             _bustedBackdrop.style.display = DisplayStyle.Flex;
             _bustedBackdrop.pickingMode = PickingMode.Position;
             var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
@@ -155,6 +156,8 @@ namespace BugOut.UI
         {
             _bustedOpen = _endingOpen = _lockdownDispatched = false;
             if (_bustedBackdrop != null) { _bustedBackdrop.style.display = DisplayStyle.None; _bustedBackdrop.pickingMode = PickingMode.Ignore; }
+            Time.timeScale = 1f;
+            AudioListener.pause = false;
             GameStateManager.EnsureInstance().ResetEntireRun();
             TerminalUIController.Instance?.ClearAllDrafts();
             UnityEngine.Cursor.lockState = CursorLockMode.Locked;
@@ -165,6 +168,11 @@ namespace BugOut.UI
         private void Update()
         {
             if (!_bustedOpen && !_endingOpen) return;
+            if (UnityEngine.Cursor.lockState != CursorLockMode.None || !UnityEngine.Cursor.visible)
+            {
+                UnityEngine.Cursor.lockState = CursorLockMode.None;
+                UnityEngine.Cursor.visible = true;
+            }
             var kb = Keyboard.current;
             if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame))
                 RestartHeist();
@@ -270,10 +278,21 @@ namespace BugOut.UI
             _bustedReason.AddToClassList("busted-reason");
             card.Add(_bustedReason);
 
+            var btnRow = new VisualElement();
+            btnRow.style.flexDirection = FlexDirection.Row;
+            btnRow.style.justifyContent = Justify.Center;
+            card.Add(btnRow);
+
             _bustedBtn = new Button(RestartHeist) { text = "RESTART HEIST — LEVEL 1 [ENTER / R]" };
             _bustedBtn.AddToClassList("btn"); _bustedBtn.AddToClassList("btn-submit"); _bustedBtn.AddToClassList("busted-btn");
             BugOutUIToolkitHelper.ApplyFont(_bustedBtn, BugOutUIToolkitHelper.MonoBold);
-            card.Add(_bustedBtn);
+            btnRow.Add(_bustedBtn);
+
+            var exitBtn = new Button(BugOutMenuUI.QuitGame) { text = "EXIT" };
+            exitBtn.AddToClassList("btn"); exitBtn.AddToClassList("btn-exit"); exitBtn.AddToClassList("busted-btn");
+            exitBtn.style.marginLeft = 12f;
+            BugOutUIToolkitHelper.ApplyFont(exitBtn, BugOutUIToolkitHelper.MonoBold);
+            btnRow.Add(exitBtn);
         }
     }
 }

@@ -59,8 +59,16 @@ namespace BugOut.World
 
             var dL = cab.Find("Door_Left");
             var dR = cab.Find("Door_Right");
-            if (dL != null) _localDoors.Add((dL, dL.localPosition, dL.localPosition + new Vector3(-1.08f, 0f, 0f)));
-            if (dR != null) _localDoors.Add((dR, dR.localPosition, dR.localPosition + new Vector3(1.08f, 0f, 0f)));
+            if (dL != null)
+            {
+                dL.localPosition = new Vector3(dL.localPosition.x, dL.localPosition.y, -1.30f);
+                _localDoors.Add((dL, dL.localPosition, dL.localPosition + new Vector3(-1.02f, 0f, 0f)));
+            }
+            if (dR != null)
+            {
+                dR.localPosition = new Vector3(dR.localPosition.x, dR.localPosition.y, -1.30f);
+                _localDoors.Add((dR, dR.localPosition, dR.localPosition + new Vector3(1.02f, 0f, 0f)));
+            }
 
             var strip = cab.Find("Frame_Status_Strip")?.GetComponent<Renderer>();
             if (strip != null) _headerStripMat = strip.material;
@@ -140,8 +148,13 @@ namespace BugOut.World
 
             _doorOpenT = Mathf.MoveTowards(_doorOpenT, target, Time.deltaTime * 1.35f);
             float ease = Mathf.SmoothStep(0f, 1f, _doorOpenT);
-            foreach (var d in _localDoors) if (d.t != null) d.t.localPosition = Vector3.Lerp(d.closed, d.open, ease);
-            foreach (var d in _worldDoors) if (d.t != null) d.t.position = Vector3.Lerp(d.closed, d.open, ease);
+            bool hideOpen = _doorOpenT >= 0.96f;
+            foreach (var d in _localDoors)
+            {
+                d.t.localPosition = Vector3.Lerp(d.closed, d.open, ease);
+                if (d.t.gameObject.activeSelf == hideOpen) d.t.gameObject.SetActive(!hideOpen);
+            }
+            foreach (var d in _worldDoors) d.t.position = Vector3.Lerp(d.closed, d.open, ease);
         }
 
         private void EnsureStatusLight()

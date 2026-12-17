@@ -600,7 +600,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 95f60183c46152543a071ade44f5723f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 799582912}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 95f60183c46152543a071ade44f5723f, type: 3}
 --- !u!4 &423228894 stripped
@@ -1716,6 +1719,72 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 757813324}
   m_Mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &799582911
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 423228894}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.011
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -1.517
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 180
+      objectReference: {fileID: 0}
+    - target: {fileID: -209873173846304491, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 8cbcb84caa229ae4b8029512ca4efd52, type: 2}
+    - target: {fileID: 919132149155446097, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_Name
+      value: Elevator_Cab_Interior
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+--- !u!4 &799582912 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+  m_PrefabInstance: {fileID: 799582911}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &808489980
 GameObject:
   m_ObjectHideFlags: 0
@@ -2118,6 +2187,72 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 860630168}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1001 &908315891
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 933904387}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.011
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -1.517
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 180
+      objectReference: {fileID: 0}
+    - target: {fileID: -209873173846304491, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 8cbcb84caa229ae4b8029512ca4efd52, type: 2}
+    - target: {fileID: 919132149155446097, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+      propertyPath: m_Name
+      value: Elevator_Cab_Interior
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+--- !u!4 &908315892 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: d5f9579b4f0c1df4c88e9ee913b5dc6b, type: 3}
+  m_PrefabInstance: {fileID: 908315891}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &927071608
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2216,6 +2351,11 @@ MonoBehaviour:
   sweepAngle: 38
   sweepSpeed: 0.65
   phaseOffset: 1.7
+  cameraLabel: SECURITY CAM
+  detectionRange: 8
+  fieldOfView: 48
+  downwardTiltDeg: 42
+  buildUpSeconds: 0.75
 --- !u!1001 &933904386
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2282,7 +2422,10 @@ PrefabInstance:
       objectReference: {fileID: 2100000, guid: 231a1a25b3143f040a2edc91fbf86375, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: 95f60183c46152543a071ade44f5723f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 908315892}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 95f60183c46152543a071ade44f5723f, type: 3}
 --- !u!4 &933904387 stripped
@@ -3813,6 +3956,11 @@ MonoBehaviour:
   sweepAngle: 38
   sweepSpeed: 0.65
   phaseOffset: 3.4
+  cameraLabel: SECURITY CAM
+  detectionRange: 8
+  fieldOfView: 48
+  downwardTiltDeg: 42
+  buildUpSeconds: 0.75
 --- !u!1001 &1678618958
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4553,6 +4701,11 @@ MonoBehaviour:
   sweepAngle: 38
   sweepSpeed: 0.65
   phaseOffset: 0
+  cameraLabel: SECURITY CAM
+  detectionRange: 8
+  fieldOfView: 48
+  downwardTiltDeg: 42
+  buildUpSeconds: 0.75
 --- !u!1 &2051284115
 GameObject:
   m_ObjectHideFlags: 0
