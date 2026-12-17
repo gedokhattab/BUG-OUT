@@ -16,9 +16,7 @@ namespace BugOut.World
     public class ElevatorPortalController : MonoBehaviour
     {
         public BugOutTaskId requiredTask;
-        public string nextSceneName = "";
-        public string unlockTitle = "ELEVATOR UNLOCKED";
-        public string unlockMessage = "Enter the elevator and click the green UP button to ascend.";
+        public string nextSceneName = "", unlockTitle = "ELEVATOR UNLOCKED", unlockMessage = "Enter the elevator and click the green UP button to ascend.";
         public bool isDoorOnly;
 
         public static bool IsAnyAscending { get; private set; }
@@ -28,84 +26,62 @@ namespace BugOut.World
         private Light _statusLight;
         private Material _headerStripMat;
         private ElevatorButtonInteractable _upButton;
-        private readonly List<(Transform t, Vector3 closed, Vector3 open)> _localDoors = new List<(Transform, Vector3, Vector3)>();
-        private readonly List<(Transform t, Vector3 closed, Vector3 open)> _worldDoors = new List<(Transform, Vector3, Vector3)>();
+        private readonly List<(Transform t, Vector3 closed, Vector3 open, bool local)> _doors = new List<(Transform, Vector3, Vector3, bool)>();
         private readonly List<GameObject> _externalDoors = new List<GameObject>();
         private float _doorOpenT;
         private bool _closing;
 
         private void Start()
         {
-            if (!isDoorOnly) BindExistingCab();
-            EnsureStatusLight();
-        }
-
-        private void OnEnable()
-        {
-            var jm = BugOutJudgeManager.EnsureInstance();
-            jm.OnTaskJudged -= HandleJudged;
-            jm.OnTaskJudged += HandleJudged;
-        }
-
-        private void OnDisable()
-        {
-            if (BugOutJudgeManager.Instance != null) BugOutJudgeManager.Instance.OnTaskJudged -= HandleJudged;
-        }
-
-        private void BindExistingCab()
-        {
-            var cab = transform.Find("Elevator_Cab_Structure");
-            if (cab == null) return;
-
-            var dL = cab.Find("Door_Left");
-            var dR = cab.Find("Door_Right");
-            if (dL != null)
+            if (!isDoorOnly)
             {
-                dL.localPosition = new Vector3(dL.localPosition.x, dL.localPosition.y, -1.30f);
-                _localDoors.Add((dL, dL.localPosition, dL.localPosition + new Vector3(-1.02f, 0f, 0f)));
+                var cab = transform.Find("Elevator_Cab_Structure");
+                if (cab != null)
+                {
+                    AddCabDoor(cab.Find("Door_Left"), -1.02f);
+                    AddCabDoor(cab.Find("Door_Right"), 1.02f);
+                    var strip = cab.Find("Frame_Status_Strip")?.GetComponent<Renderer>();
+                    if (strip != null) _headerStripMat = strip.material;
+                    _upButton = cab.Find("Button_GoUp")?.GetComponent<ElevatorButtonInteractable>();
+                    if (_upButton != null) _upButton.owner = this;
+                }
             }
-            if (dR != null)
-            {
-                dR.localPosition = new Vector3(dR.localPosition.x, dR.localPosition.y, -1.30f);
-                _localDoors.Add((dR, dR.localPosition, dR.localPosition + new Vector3(1.02f, 0f, 0f)));
-            }
-
-            var strip = cab.Find("Frame_Status_Strip")?.GetComponent<Renderer>();
-            if (strip != null) _headerStripMat = strip.material;
-
-            _upButton = cab.Find("Button_GoUp")?.GetComponent<ElevatorButtonInteractable>();
-            if (_upButton != null) _upButton.owner = this;
-
             _statusLight = transform.Find("Elevator_StatusLight")?.GetComponent<Light>();
         }
+
+        private void AddCabDoor(Transform d, float dx)
+        {
+            if (d == null) return;
+            d.localPosition = new Vector3(d.localPosition.x, d.localPosition.y, -1.30f);
+            _doors.Add((d, d.localPosition, d.localPosition + new Vector3(dx, 0f, 0f), true));
+        }
+
+        private void OnEnable() { var jm = BugOutJudgeManager.EnsureInstance(); jm.OnTaskJudged -= HandleJudged; jm.OnTaskJudged += HandleJudged; }
+        private void OnDisable() { if (BugOutJudgeManager.Instance != null) BugOutJudgeManager.Instance.OnTaskJudged -= HandleJudged; }
 
         public void RegisterDoorObject(GameObject doorGo, Vector3 worldSlideOffset)
         {
             if (doorGo == null) return;
             if (!_externalDoors.Contains(doorGo)) _externalDoors.Add(doorGo);
-            _worldDoors.Add((doorGo.transform, doorGo.transform.position, doorGo.transform.position + worldSlideOffset));
+            _doors.Add((doorGo.transform, doorGo.transform.position, doorGo.transform.position + worldSlideOffset, false));
         }
 
-        private void HandleJudged(CodingTerminalInteractable term, BugOutTaskId taskId, JudgeVerdict verdict)
+        private void HandleJudged(CodingTerminalInteractable term, BugOutTaskId taskId, JudgeVerdict v)
         {
-            if (!IsUnlocked && taskId == requiredTask && verdict != null && verdict.Passed) Unlock();
+            if (!IsUnlocked && taskId == requiredTask && v != null && v.Passed) Unlock();
         }
 
         public void Unlock()
         {
             if (IsUnlocked) return;
             IsUnlocked = true;
-
             Color green = new Color(0f, 1f, 0.4f);
             if (_statusLight != null) { _statusLight.color = green; _statusLight.intensity = 6.5f; }
             if (_headerStripMat != null) { _headerStripMat.color = green; _headerStripMat.SetColor("_EmissionColor", green * 2.2f); }
             if (_upButton != null) _upButton.SetLitState(true);
 
             foreach (var door in _externalDoors)
-                if (door != null)
-                    foreach (var col in door.GetComponentsInChildren<Collider>())
-                        if (!col.isTrigger) col.enabled = false;
-
+                if (door != null) foreach (var col in door.GetComponentsInChildren<Collider>()) if (!col.isTrigger) col.enabled = false;
             StealthAlertHUD.EnsureInstance().ShowStatusBanner(unlockTitle, unlockMessage, 4.8f);
         }
 
@@ -113,29 +89,21 @@ namespace BugOut.World
         {
             if (!IsUnlocked || IsAscending || string.IsNullOrEmpty(nextSceneName)) return;
             IsAscending = _closing = IsAnyAscending = true;
-            if (requiredTask == BugOutTaskId.Level2_ElevatorPassword)
-                BugOutAudioManager.EnsureInstance().PlayDamonElevatorTakeover();
+            if (requiredTask == BugOutTaskId.Level2_ElevatorPassword) BugOutAudioManager.EnsureInstance().PlayDamonElevatorTakeover();
             StartCoroutine(AscendRoutine());
         }
 
         private IEnumerator AscendRoutine()
         {
-            bool isFinale = requiredTask == BugOutTaskId.Level3B_FinalChoice;
-            StealthAlertHUD.EnsureInstance().ShowStatusBanner(
-                isFinale ? "EXTRACTING" : "ASCENDING",
-                isFinale ? "Sealing elevator doors — exiting Vance Tower..." : $"Closing doors — moving to {nextSceneName.Replace("_", " ")}...",
-                2.0f);
+            bool finale = requiredTask == BugOutTaskId.Level3B_FinalChoice;
+            StealthAlertHUD.EnsureInstance().ShowStatusBanner(finale ? "EXTRACTING" : "ASCENDING",
+                finale ? "Sealing elevator doors — exiting Vance Tower..." : $"Closing doors — moving to {nextSceneName.Replace("_", " ")}...", 2f);
             yield return new WaitForSeconds(0.85f);
 
             TerminalUIController.EnsureInstance().CloseTerminal();
             IsAnyAscending = false;
             var gs = GameStateManager.EnsureInstance();
-
-            if (isFinale)
-            {
-                StealthAlertHUD.EnsureInstance().ShowEndingScreen(gs.finalChoice != FinalEndingChoice.WipedAll);
-                yield break;
-            }
+            if (finale) { StealthAlertHUD.EnsureInstance().ShowEndingScreen(gs.finalChoice != FinalEndingChoice.WipedAll); yield break; }
 
             gs.CoolDownOnLevelClear(1f);
             SceneManager.LoadScene(nextSceneName);
@@ -145,31 +113,19 @@ namespace BugOut.World
         {
             float target = (_closing || !IsUnlocked) ? 0f : 1f;
             if (Mathf.Approximately(_doorOpenT, target)) return;
-
             _doorOpenT = Mathf.MoveTowards(_doorOpenT, target, Time.deltaTime * 1.35f);
             float ease = Mathf.SmoothStep(0f, 1f, _doorOpenT);
-            bool hideOpen = _doorOpenT >= 0.96f;
-            foreach (var d in _localDoors)
+            bool hideCabDoor = _doorOpenT >= 0.96f;
+            foreach (var d in _doors)
             {
-                d.t.localPosition = Vector3.Lerp(d.closed, d.open, ease);
-                if (d.t.gameObject.activeSelf == hideOpen) d.t.gameObject.SetActive(!hideOpen);
+                if (d.t == null) continue;
+                if (d.local)
+                {
+                    d.t.localPosition = Vector3.Lerp(d.closed, d.open, ease);
+                    if (d.t.gameObject.activeSelf == hideCabDoor) d.t.gameObject.SetActive(!hideCabDoor);
+                }
+                else d.t.position = Vector3.Lerp(d.closed, d.open, ease);
             }
-            foreach (var d in _worldDoors) d.t.position = Vector3.Lerp(d.closed, d.open, ease);
-        }
-
-        private void EnsureStatusLight()
-        {
-            if (_statusLight != null) return;
-            _statusLight = transform.Find("Elevator_StatusLight")?.GetComponent<Light>();
-            if (_statusLight != null) return;
-            var go = new GameObject("Elevator_StatusLight");
-            go.transform.SetParent(transform, false);
-            go.transform.localPosition = new Vector3(0f, 2.55f, -0.6f);
-            _statusLight = go.AddComponent<Light>();
-            _statusLight.type = LightType.Point;
-            _statusLight.range = 6.5f;
-            _statusLight.intensity = 3.5f;
-            _statusLight.color = new Color(1f, 0.25f, 0.35f);
         }
     }
 }

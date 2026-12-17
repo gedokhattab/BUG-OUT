@@ -14,9 +14,6 @@ namespace BugOut.Interaction
 
         public void Interact(PlayerInteractor interactor)
         {
-            var spec = BugOutTaskCatalog.Get(taskId);
-            GameStateManager.EnsureInstance().damonActive = overrideDamonTheme || spec.IsDamonVoice;
-
             Vector3 focusPos;
             Quaternion focusRot;
             if (customCameraPoint != null)

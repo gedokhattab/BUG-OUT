@@ -4,12 +4,12 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
+using UIH = BugOut.UI.BugOutUIToolkitHelper;
 
 namespace BugOut.UI
 {
     /// <summary>
-    /// Minimal Tron-styled Main Menu (on Level 1 launch) & Pause Menu (ESC/P) with START/RESUME, RESTART, EXIT.
-    /// Supports both Mouse clicks and Keyboard navigation (Up/Down/W/S + Enter/Space).
+    /// Minimal Main Menu (on Level 1 launch) & Pause Menu (ESC/P) with START/RESUME, RESTART, EXIT.
     /// </summary>
     public class BugOutMenuUI : MonoBehaviour
     {
@@ -19,88 +19,66 @@ namespace BugOut.UI
         private UIDocument _doc;
         private VisualElement _backdrop;
         private Label _subtitle;
-        private Button[] _buttons;
-        private int _selectedIdx;
+        private Button _startBtn;
         private bool _isTitleMode, _titleShownOnce, _skipNextTitle, _otherModalPrevFrame;
         private string _pendingLevelAudio = "";
 
         public static BugOutMenuUI EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var existing = FindFirstObjectByType<BugOutMenuUI>();
-            Instance = existing != null ? existing : new GameObject("BugOut_MenuUI").AddComponent<BugOutMenuUI>();
+            var ex = FindFirstObjectByType<BugOutMenuUI>();
+            Instance = ex != null ? ex : new GameObject("BugOut_MenuUI").AddComponent<BugOutMenuUI>();
             return Instance;
         }
 
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
+            Instance = this; DontDestroyOnLoad(gameObject);
             BuildUI();
-            SetPanelOrder(-10f);
+            UIH.SetOrder(_doc, -10f);
         }
 
         public bool TryOpenTitleMenu(string sceneName)
         {
             if (_skipNextTitle) { _skipNextTitle = false; return false; }
             if (_titleShownOnce || !sceneName.Contains("Level1")) return false;
-
-            _titleShownOnce = true;
-            _pendingLevelAudio = sceneName;
-            Open(isTitle: true);
+            _titleShownOnce = true; _pendingLevelAudio = sceneName;
+            Open(true);
             return true;
         }
 
         public void Open(bool isTitle)
         {
             if (_backdrop == null) BuildUI();
-            IsOpen = true;
-            _isTitleMode = isTitle;
-            SetPanelOrder(150f);
-
+            IsOpen = true; _isTitleMode = isTitle;
+            UIH.SetOrder(_doc, 150f);
             _subtitle.text = isTitle ? "VANCE SYSTEMS // LESS IS MORE" : "SYSTEM PAUSED // VANCE TOWER";
-            _buttons[0].text = isTitle ? "START" : "RESUME";
-            SelectButton(0);
+            _startBtn.text = isTitle ? "START" : "RESUME";
+            UIH.SetVisible(_backdrop, true);
 
-            _backdrop.style.display = DisplayStyle.Flex;
-            _backdrop.pickingMode = PickingMode.Position;
-
-            Time.timeScale = 0f;
-            AudioListener.pause = true;
-
+            Time.timeScale = 0f; AudioListener.pause = true;
             var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
-            if (walker != null) walker.SetInputLocked(true, unlockCursor: true);
-            UnityEngine.Cursor.lockState = CursorLockMode.None;
-            UnityEngine.Cursor.visible = true;
+            if (walker != null) walker.SetInputLocked(true, true);
+            UIH.SetCursor(true);
         }
 
         public void Close()
         {
             if (!IsOpen) return;
             bool wasTitle = _isTitleMode;
-            IsOpen = false;
-            _isTitleMode = false;
-            SetPanelOrder(-10f);
+            IsOpen = _isTitleMode = false;
+            UIH.SetOrder(_doc, -10f);
+            UIH.SetVisible(_backdrop, false);
 
-            if (_backdrop != null)
-            {
-                _backdrop.style.display = DisplayStyle.None;
-                _backdrop.pickingMode = PickingMode.Ignore;
-            }
-
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
-
+            Time.timeScale = 1f; AudioListener.pause = false;
             var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
-            if (walker != null) walker.SetInputLocked(false, unlockCursor: false);
-            UnityEngine.Cursor.lockState = CursorLockMode.Locked;
-            UnityEngine.Cursor.visible = false;
+            if (walker != null) walker.SetInputLocked(false, false);
+            UIH.SetCursor(false);
 
             if (!string.IsNullOrEmpty(_pendingLevelAudio))
             {
-                string sn = _pendingLevelAudio;
-                _pendingLevelAudio = "";
+                string sn = _pendingLevelAudio; _pendingLevelAudio = "";
                 if (wasTitle && BugOutCutscenePlayer.EnsureInstance().PlayFolder("Intro", () => BugOutAudioManager.EnsureInstance().OnLevelStarted(sn)))
                     return;
                 BugOutAudioManager.EnsureInstance().OnLevelStarted(sn);
@@ -109,26 +87,18 @@ namespace BugOut.UI
 
         private void OnRestartClicked()
         {
-            _pendingLevelAudio = "";
-            _skipNextTitle = true;
-            IsOpen = false;
-            _isTitleMode = false;
-            SetPanelOrder(-10f);
-            if (_backdrop != null) { _backdrop.style.display = DisplayStyle.None; _backdrop.pickingMode = PickingMode.Ignore; }
-
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
+            _pendingLevelAudio = ""; _skipNextTitle = true; IsOpen = _isTitleMode = false;
+            UIH.SetOrder(_doc, -10f); UIH.SetVisible(_backdrop, false);
+            Time.timeScale = 1f; AudioListener.pause = false;
             GameStateManager.EnsureInstance().ResetEntireRun();
             TerminalUIController.Instance?.ClearAllDrafts();
-            UnityEngine.Cursor.lockState = CursorLockMode.Locked;
-            UnityEngine.Cursor.visible = false;
+            UIH.SetCursor(false);
             SceneManager.LoadScene("Level1_Lobby");
         }
 
         public static void QuitGame()
         {
-            Time.timeScale = 1f;
-            AudioListener.pause = false;
+            Time.timeScale = 1f; AudioListener.pause = false;
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -144,97 +114,28 @@ namespace BugOut.UI
                 || (StealthAlertHUD.Instance != null && (StealthAlertHUD.Instance.IsBustedOpen || StealthAlertHUD.Instance.IsEndingOpen));
 
             var kb = Keyboard.current;
+            bool toggle = kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame);
             if (IsOpen)
             {
-                if (UnityEngine.Cursor.lockState != CursorLockMode.None || !UnityEngine.Cursor.visible)
-                {
-                    UnityEngine.Cursor.lockState = CursorLockMode.None;
-                    UnityEngine.Cursor.visible = true;
-                }
-                if (kb != null)
-                {
-                    if (kb.downArrowKey.wasPressedThisFrame || kb.sKey.wasPressedThisFrame) SelectButton((_selectedIdx + 1) % _buttons.Length);
-                    else if (kb.upArrowKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame) SelectButton((_selectedIdx + _buttons.Length - 1) % _buttons.Length);
-                    else if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame) ActivateSelected();
-                    else if (!_isTitleMode && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame)) Close();
-                }
-                _otherModalPrevFrame = otherOpen;
-                return;
+                UIH.EnsureCursorUnlocked();
+                if (!_isTitleMode && toggle) Close();
             }
-
-            bool togglePressed = kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame);
-            if (togglePressed && !otherOpen && !_otherModalPrevFrame) Open(isTitle: false);
+            else if (toggle && !otherOpen && !_otherModalPrevFrame) Open(false);
             _otherModalPrevFrame = otherOpen;
-        }
-
-        private void SelectButton(int idx)
-        {
-            _selectedIdx = idx;
-            for (int i = 0; i < _buttons.Length; i++)
-                _buttons[i].EnableInClassList("menu-btn--selected", i == idx);
-        }
-
-        private void ActivateSelected()
-        {
-            if (_selectedIdx == 0) Close();
-            else if (_selectedIdx == 1) OnRestartClicked();
-            else QuitGame();
-        }
-
-        private void SetPanelOrder(float order)
-        {
-            if (_doc == null) return;
-            _doc.sortingOrder = order;
-            if (_doc.panelSettings != null) _doc.panelSettings.sortingOrder = order;
         }
 
         private void BuildUI()
         {
-            _doc = BugOutUIToolkitHelper.AttachRuntimeDocument(gameObject, sortingOrder: -10f);
-            var root = _doc.rootVisualElement;
-
-            _backdrop = new VisualElement { pickingMode = PickingMode.Ignore };
-            _backdrop.AddToClassList("bugout-backdrop");
-            _backdrop.AddToClassList("menu-backdrop");
-            root.Add(_backdrop);
-
-            var card = new VisualElement();
-            card.AddToClassList("intel-card");
-            card.AddToClassList("menu-card");
-            _backdrop.Add(card);
-
-            var title = new Label("BUG OUT");
-            title.AddToClassList("menu-title");
-            BugOutUIToolkitHelper.ApplyFont(title, BugOutUIToolkitHelper.MonoBold);
-            card.Add(title);
-
-            _subtitle = new Label("VANCE SYSTEMS // LESS IS MORE");
-            _subtitle.AddToClassList("menu-subtitle");
-            BugOutUIToolkitHelper.ApplyFont(_subtitle, BugOutUIToolkitHelper.MonoBold);
-            card.Add(_subtitle);
-
-            _buttons = new[]
-            {
-                MakeMenuButton("START", "btn-submit", 0, Close),
-                MakeMenuButton("RESTART", "", 1, OnRestartClicked),
-                MakeMenuButton("EXIT", "btn-exit", 2, QuitGame)
-            };
-            foreach (var b in _buttons) card.Add(b);
-
-            var controls = new Label("WASD Move  |  Shift Sprint  |  Ctrl/C Crouch  |  Q/E Lean\nLeft-Click Interact  |  ESC Pause Menu  |  Up/Down + Enter");
-            controls.AddToClassList("menu-controls");
-            card.Add(controls);
-        }
-
-        private Button MakeMenuButton(string text, string extraClass, int idx, System.Action onClick)
-        {
-            var b = new Button(onClick) { text = text };
-            b.AddToClassList("btn");
-            b.AddToClassList("menu-btn");
-            if (!string.IsNullOrEmpty(extraClass)) b.AddToClassList(extraClass);
-            b.RegisterCallback<PointerEnterEvent>(_ => SelectButton(idx));
-            BugOutUIToolkitHelper.ApplyFont(b, BugOutUIToolkitHelper.MonoBold);
-            return b;
+            _doc = UIH.AttachRuntimeDocument(gameObject, -10f);
+            _backdrop = UIH.Box(_doc.rootVisualElement, "bugout-backdrop", "menu-backdrop");
+            UIH.SetVisible(_backdrop, false);
+            var card = UIH.Box(_backdrop, "intel-card", "menu-card");
+            UIH.Lbl(card, "BUG OUT", true, "menu-title");
+            _subtitle = UIH.Lbl(card, "VANCE SYSTEMS // LESS IS MORE", true, "menu-subtitle");
+            _startBtn = UIH.Btn(card, "START", Close, "btn", "menu-btn", "btn-submit");
+            UIH.Btn(card, "RESTART", OnRestartClicked, "btn", "menu-btn");
+            UIH.Btn(card, "EXIT", QuitGame, "btn", "menu-btn", "btn-exit");
+            UIH.Lbl(card, "WASD Move  |  Shift Sprint  |  Ctrl/C Crouch  |  Q/E Lean\nLeft-Click Interact  |  ESC Pause Menu", false, "menu-controls");
         }
     }
 }

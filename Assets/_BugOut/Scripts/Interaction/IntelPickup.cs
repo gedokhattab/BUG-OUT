@@ -10,15 +10,12 @@ namespace BugOut.Interaction
         [TextArea(4, 10)] public string cardBody = "";
         public bool isCrimsonTheme;
         public string unlocksExploitId = "";
-        public string coworkerRecordName = "";
 
         public bool CanInteract => true;
 
         public void Interact(PlayerInteractor interactor)
         {
-            var gs = GameStateManager.EnsureInstance();
-            gs.UnlockExploit(unlocksExploitId);
-            gs.ScanCoworkerDesk(coworkerRecordName);
+            GameStateManager.EnsureInstance().UnlockExploit(unlocksExploitId);
             IntelOverlayUI.EnsureInstance().ShowCard(cardHeader, cardBody, isCrimsonTheme, interactor.Walker);
         }
     }

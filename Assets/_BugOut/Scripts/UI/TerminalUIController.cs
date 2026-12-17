@@ -6,90 +6,68 @@ using BugOut.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using UIH = BugOut.UI.BugOutUIToolkitHelper;
 
 namespace BugOut.UI
 {
     /// <summary>
-    /// Reusable Tron: Ares Coding Terminal UI (Unity 6 UI Toolkit).
-    /// LEFT = Python Code Editor + Token Counter + Controls | RIGHT = Task Prompt + Exploit + 3-Tier Hints + Verdict.
+    /// Reusable Coding Terminal UI: LEFT = Python Editor (Tab/Auto-indent, Cheat Sheet, Drafts, Reset) |
+    /// RIGHT = Task Prompt, Exploit Banner, 3-Tier Hints, and Live Judge Verdict.
     /// </summary>
     public class TerminalUIController : MonoBehaviour
     {
         public static TerminalUIController Instance { get; private set; }
-
-        /// <summary>Milestone 2 Judge hooks here: (terminal, taskId, submittedCode, isEasyWipeTab).</summary>
         public event Action<CodingTerminalInteractable, BugOutTaskId, string, bool> OnCodeSubmitted;
+        public bool IsOpen { get; private set; }
 
-        private VisualElement _backdrop;
-        private Label _topTitleLabel, _topSubtitleLabel;
-        private VisualElement _dualChoiceBar;
+        private VisualElement _backdrop, _dualChoiceBar, _exploitBanner, _verdictBox;
+        private Label _titleLbl, _subLbl, _tokenLbl, _promptLbl, _exploitLbl, _hintLbl, _verdictHead, _verdictDet;
         private Button _tabPurgeBtn, _tabWipeBtn, _submitBtn, _resetBtn;
         private TextField _codeField;
-        private Label _tokenCountLabel;
-        private ScrollView _cheatSheetOverlay, _promptScroll, _hintScroll;
-        private Label _promptLabel, _exploitLabel, _hintDisplayLabel;
-        private VisualElement _exploitBanner, _verdictBox;
-        private Label _verdictHeaderLabel, _verdictDetailsLabel;
+        private ScrollView _cheatSheet, _promptScroll, _hintScroll;
 
         private CodingTerminalInteractable _activeTerminal;
         private BugOutTaskSpec _activeSpec;
         private BugOutFirstPersonWalker _walker;
-        private bool _usingEasyWipeTab, _isOpen;
+        private bool _usingEasyWipeTab;
         private int _openedFrame;
-
         private readonly Dictionary<string, string> _drafts = new Dictionary<string, string>();
         private string _prevCodeText = "";
-
-        public bool IsOpen => _isOpen;
 
         public static TerminalUIController EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var existing = FindFirstObjectByType<TerminalUIController>();
-            Instance = existing != null ? existing : new GameObject("BugOut_TerminalUIController").AddComponent<TerminalUIController>();
+            var ex = FindFirstObjectByType<TerminalUIController>();
+            Instance = ex != null ? ex : new GameObject("BugOut_TerminalUIController").AddComponent<TerminalUIController>();
             return Instance;
         }
 
         private void Awake()
         {
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
+            Instance = this; DontDestroyOnLoad(gameObject);
             BuildUI();
         }
 
-        public void OpenTerminal(CodingTerminalInteractable terminal, BugOutFirstPersonWalker walker, Vector3 camFocusPos, Quaternion camFocusRot)
+        public void OpenTerminal(CodingTerminalInteractable terminal, BugOutFirstPersonWalker walker, Vector3 camPos, Quaternion camRot)
         {
-            BugOutUIToolkitHelper.EnsureEventSystem();
+            UIH.EnsureEventSystem();
             if (_backdrop == null) BuildUI();
-
-            _activeTerminal = terminal;
-            _activeSpec = BugOutTaskCatalog.Get(terminal.taskId);
-            _walker = walker;
-            _usingEasyWipeTab = false;
-            _openedFrame = Time.frameCount;
+            _activeTerminal = terminal; _activeSpec = BugOutTaskCatalog.Get(terminal.taskId); _walker = walker;
+            _usingEasyWipeTab = false; _openedFrame = Time.frameCount;
 
             _backdrop.EnableInClassList("theme-damon", _activeSpec.IsDamonVoice || terminal.overrideDamonTheme);
             RefreshTaskView();
-
             SetCheatSheetVisible(false);
-            _backdrop.style.display = DisplayStyle.Flex;
-            _backdrop.pickingMode = PickingMode.Position;
-            _isOpen = true;
+            UIH.SetVisible(_backdrop, true);
+            IsOpen = true;
 
-            if (_walker != null)
-            {
-                _walker.SetCameraFocus(camFocusPos, camFocusRot);
-                _walker.SetInputLocked(true, unlockCursor: true);
-            }
-            UnityEngine.Cursor.lockState = CursorLockMode.None;
-            UnityEngine.Cursor.visible = true;
-
+            if (_walker != null) { _walker.SetCameraFocus(camPos, camRot); _walker.SetInputLocked(true, true); }
+            UIH.SetCursor(true);
             _codeField.schedule.Execute(() =>
             {
-                if (!_isOpen || _codeField == null) return;
-                UnityEngine.Cursor.lockState = CursorLockMode.None;
-                UnityEngine.Cursor.visible = true;
+                if (!IsOpen || _codeField == null) return;
+                UIH.SetCursor(true);
                 _codeField.Focus();
                 int len = _codeField.value != null ? _codeField.value.Length : 0;
                 _codeField.SelectRange(len, len);
@@ -99,154 +77,104 @@ namespace BugOut.UI
         public void CloseTerminal()
         {
             SaveCurrentDraft();
-            _isOpen = false;
-            if (_backdrop != null)
-            {
-                _backdrop.style.display = DisplayStyle.None;
-                _backdrop.pickingMode = PickingMode.Ignore;
-            }
-            if (_walker != null)
-            {
-                _walker.ClearCameraFocus();
-                _walker.SetInputLocked(false);
-            }
+            IsOpen = false;
+            UIH.SetVisible(_backdrop, false);
+            if (_walker != null) { _walker.ClearCameraFocus(); _walker.SetInputLocked(false); }
             _activeTerminal = null;
         }
 
         public void SetVerdictOutput(string header, string details, Color accent)
         {
             if (_verdictBox == null) return;
-            _verdictHeaderLabel.text = header;
-            _verdictHeaderLabel.style.color = Color.Lerp(Color.white, accent, 0.45f);
-            _verdictDetailsLabel.text = details;
-            Color dimBorder = new Color(accent.r, accent.g, accent.b, 0.45f);
+            _verdictHead.text = header; _verdictHead.style.color = Color.Lerp(Color.white, accent, 0.45f);
+            _verdictDet.text = details;
+            Color dim = new Color(accent.r, accent.g, accent.b, 0.45f);
             _verdictBox.style.borderLeftColor = accent;
-            _verdictBox.style.borderTopColor = dimBorder;
-            _verdictBox.style.borderRightColor = dimBorder;
-            _verdictBox.style.borderBottomColor = dimBorder;
+            _verdictBox.style.borderTopColor = _verdictBox.style.borderRightColor = _verdictBox.style.borderBottomColor = dim;
             _verdictBox.style.backgroundColor = new Color(accent.r * 0.13f, accent.g * 0.13f, accent.b * 0.13f, 0.95f);
         }
 
         private void Update()
         {
-            if (!_isOpen || Time.frameCount == _openedFrame) return;
+            if (!IsOpen || Time.frameCount == _openedFrame) return;
             var kb = Keyboard.current;
             if (kb == null) return;
-
             if (kb.escapeKey.wasPressedThisFrame)
             {
-                if (_cheatSheetOverlay.style.display == DisplayStyle.Flex) SetCheatSheetVisible(false);
+                if (_cheatSheet.style.display == DisplayStyle.Flex) SetCheatSheetVisible(false);
                 else CloseTerminal();
                 return;
             }
-
-            if ((kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed) &&
-                (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
-            {
+            if ((kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed) && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
                 HandleSubmitClicked();
-            }
         }
 
         private void OnCodeKeyDown(KeyDownEvent evt)
         {
-            if (!_isOpen) return;
-
+            if (!IsOpen) return;
             if ((evt.ctrlKey || evt.commandKey) && (evt.keyCode == KeyCode.Return || evt.keyCode == KeyCode.KeypadEnter))
             {
-                evt.StopImmediatePropagation();
-                _codeField.focusController?.IgnoreEvent(evt);
-                HandleSubmitClicked();
-                return;
+                evt.StopImmediatePropagation(); _codeField.focusController?.IgnoreEvent(evt); HandleSubmitClicked(); return;
             }
-
             if (evt.keyCode == KeyCode.Tab || evt.character == '\t')
             {
-                evt.StopImmediatePropagation();
-                _codeField.focusController?.IgnoreEvent(evt);
-                InsertSpacesAtCaret(4);
+                evt.StopImmediatePropagation(); _codeField.focusController?.IgnoreEvent(evt);
+                string cur = _codeField.value ?? "";
+                int a = Mathf.Min(Mathf.Clamp(_codeField.cursorIndex, 0, cur.Length), Mathf.Clamp(_codeField.selectIndex, 0, cur.Length));
+                int b = Mathf.Max(Mathf.Clamp(_codeField.cursorIndex, 0, cur.Length), Mathf.Clamp(_codeField.selectIndex, 0, cur.Length));
+                SetCodeText(cur.Substring(0, a) + "    " + cur.Substring(b), a + 4, true);
             }
         }
 
-        private void OnCodeNavigationMove(NavigationMoveEvent evt)
+        private void OnCodeNavMove(NavigationMoveEvent evt)
         {
-            if (evt.direction == NavigationMoveEvent.Direction.Next ||
-                evt.direction == NavigationMoveEvent.Direction.Previous)
-            {
-                evt.StopImmediatePropagation();
-                _codeField.focusController?.IgnoreEvent(evt);
-            }
+            if (evt.direction == NavigationMoveEvent.Direction.Next || evt.direction == NavigationMoveEvent.Direction.Previous)
+            { evt.StopImmediatePropagation(); _codeField.focusController?.IgnoreEvent(evt); }
         }
 
-        private void OnCodeValueChanged(ChangeEvent<string> evt)
+        private void OnCodeChanged(ChangeEvent<string> evt)
         {
-            string newText = evt.newValue ?? "";
-
-            if (newText.Contains("\t"))
+            string s = evt.newValue ?? "";
+            if (s.Contains("\t"))
             {
-                int tabIdx = newText.IndexOf('\t');
-                string replaced = newText.Replace("\t", "    ");
-                int newCaret = Mathf.Clamp(tabIdx < _codeField.cursorIndex ? _codeField.cursorIndex + 3 : _codeField.cursorIndex, 0, replaced.Length);
-                SetCodeText(replaced, newCaret);
+                int ti = s.IndexOf('\t'); string rep = s.Replace("\t", "    ");
+                SetCodeText(rep, Mathf.Clamp(ti < _codeField.cursorIndex ? _codeField.cursorIndex + 3 : _codeField.cursorIndex, 0, rep.Length));
                 return;
             }
-
-            // Auto-indent on Enter (+4 spaces if previous line ended with ':')
-            if (newText.Length == _prevCodeText.Length + 1 && _codeField.cursorIndex > 0)
+            if (s.Length == _prevCodeText.Length + 1 && _codeField.cursorIndex > 0)
             {
                 int pos = _codeField.cursorIndex;
-                if (pos <= newText.Length && newText[pos - 1] == '\n')
+                if (pos <= s.Length && s[pos - 1] == '\n')
                 {
-                    int prevEnd = pos - 2;
-                    int prevStart = prevEnd >= 0 ? newText.LastIndexOf('\n', prevEnd) + 1 : 0;
-                    string prevLine = prevEnd >= prevStart ? newText.Substring(prevStart, prevEnd - prevStart + 1) : "";
-
-                    int indent = 0;
-                    while (indent < prevLine.Length && prevLine[indent] == ' ') indent++;
-                    if (prevLine.TrimEnd().EndsWith(":")) indent += 4;
-
-                    if (indent > 0)
-                    {
-                        SetCodeText(newText.Insert(pos, new string(' ', indent)), pos + indent);
-                        return;
-                    }
+                    int pe = pos - 2, ps = pe >= 0 ? s.LastIndexOf('\n', pe) + 1 : 0;
+                    string prev = pe >= ps ? s.Substring(ps, pe - ps + 1) : "";
+                    int ind = 0; while (ind < prev.Length && prev[ind] == ' ') ind++;
+                    if (prev.TrimEnd().EndsWith(":")) ind += 4;
+                    if (ind > 0) { SetCodeText(s.Insert(pos, new string(' ', ind)), pos + ind); return; }
                 }
             }
-
-            _prevCodeText = newText;
-            UpdateTokenCounter(newText);
+            _prevCodeText = s; UpdateTokenCounter(s);
         }
 
-        private void InsertSpacesAtCaret(int count)
+        private void SetCodeText(string text, int caret, bool immediate = false)
         {
-            string cur = _codeField.value ?? "";
-            int start = Mathf.Min(Mathf.Clamp(_codeField.cursorIndex, 0, cur.Length), Mathf.Clamp(_codeField.selectIndex, 0, cur.Length));
-            int end = Mathf.Max(Mathf.Clamp(_codeField.cursorIndex, 0, cur.Length), Mathf.Clamp(_codeField.selectIndex, 0, cur.Length));
-            SetCodeText(cur.Substring(0, start) + new string(' ', count) + cur.Substring(end), start + count, immediateSelect: true);
-        }
-
-        private void SetCodeText(string text, int caretPos, bool immediateSelect = false)
-        {
-            _prevCodeText = text;
-            _codeField.SetValueWithoutNotify(text);
-            if (immediateSelect) _codeField.SelectRange(caretPos, caretPos);
-            else _codeField.schedule.Execute(() => _codeField.SelectRange(caretPos, caretPos));
+            _prevCodeText = text; _codeField.SetValueWithoutNotify(text);
+            if (immediate) _codeField.SelectRange(caret, caret);
+            else _codeField.schedule.Execute(() => _codeField.SelectRange(caret, caret));
             UpdateTokenCounter(text);
         }
 
         private void UpdateTokenCounter(string code)
         {
-            int tokens = BugOutTaskCatalog.CountPythonTokens(code);
-            string parInfo = _activeSpec != null && !_usingEasyWipeTab ? $"  (Par ≈ {_activeSpec.ParTokens})" : "";
-            _tokenCountLabel.text = $"SIZE: {tokens} tokens{parInfo}";
+            string par = _activeSpec != null && !_usingEasyWipeTab ? $"  (Par ≈ {_activeSpec.ParTokens})" : "";
+            _tokenLbl.text = $"SIZE: {BugOutTaskCatalog.CountPythonTokens(code)} tokens{par}";
         }
 
         private void RefreshTaskView()
         {
             if (_activeSpec == null) return;
             var gs = GameStateManager.EnsureInstance();
-
-            _topTitleLabel.text = _activeSpec.Title;
-            _topSubtitleLabel.text = _activeSpec.Subtitle;
+            _titleLbl.text = _activeSpec.Title; _subLbl.text = _activeSpec.Subtitle;
             _dualChoiceBar.style.display = _activeSpec.HasDualChoiceTabs ? DisplayStyle.Flex : DisplayStyle.None;
             if (_activeSpec.HasDualChoiceTabs)
             {
@@ -254,86 +182,60 @@ namespace BugOut.UI
                 _tabWipeBtn.EnableInClassList("choice-tab--wipe-active", _usingEasyWipeTab);
             }
 
-            string body = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternatePromptBody)
-                ? _activeSpec.AlternatePromptBody : _activeSpec.PromptBody;
-            _promptLabel.text = $"{body}\n\n--- SAMPLE ---\n{_activeSpec.SampleBlock}\n\n--- CONSTRAINTS ---\n{_activeSpec.ConstraintsText}";
+            string body = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternatePromptBody) ? _activeSpec.AlternatePromptBody : _activeSpec.PromptBody;
+            _promptLbl.text = $"{body}\n\n--- SAMPLE ---\n{_activeSpec.SampleBlock}\n\n--- CONSTRAINTS ---\n{_activeSpec.ConstraintsText}";
             _promptScroll.scrollOffset = Vector2.zero;
 
-            bool hasExploit = !string.IsNullOrEmpty(_activeSpec.ExploitId);
-            _exploitBanner.style.display = hasExploit ? DisplayStyle.Flex : DisplayStyle.None;
-            if (hasExploit)
+            bool hasExp = !string.IsNullOrEmpty(_activeSpec.ExploitId);
+            _exploitBanner.style.display = hasExp ? DisplayStyle.Flex : DisplayStyle.None;
+            if (hasExp)
             {
-                bool unlocked = gs.IsExploitUnlocked(_activeSpec.ExploitId);
-                _exploitBanner.EnableInClassList("exploit-banner--unlocked", unlocked);
-                _exploitLabel.text = unlocked
-                    ? $"EXPLOIT ACTIVE: {_activeSpec.ExploitDisplayName}  (Zero-Day eligible)"
+                bool unl = gs.IsExploitUnlocked(_activeSpec.ExploitId);
+                _exploitBanner.EnableInClassList("exploit-banner--unlocked", unl);
+                _exploitLbl.text = unl ? $"EXPLOIT ACTIVE: {_activeSpec.ExploitDisplayName}  (Zero-Day eligible)"
                     : $"EXPLOIT SLOT: [LOCKED] — Explore room to unlock {_activeSpec.ExploitDisplayName}";
             }
 
-            if (!_drafts.TryGetValue(GetDraftKey(), out string code))
-            {
-                code = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternateStarterCode)
-                    ? _activeSpec.AlternateStarterCode : _activeSpec.StarterCode;
-            }
-            bool solved = gs.IsTaskSolved(_activeSpec.Id);
-            _codeField.isReadOnly = solved;
-            _submitBtn?.SetEnabled(!solved);
-            _resetBtn?.SetEnabled(!solved);
-            _tabPurgeBtn?.SetEnabled(!solved);
-            _tabWipeBtn?.SetEnabled(!solved);
+            if (!_drafts.TryGetValue(DraftKey(), out string code))
+                code = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternateStarterCode) ? _activeSpec.AlternateStarterCode : _activeSpec.StarterCode;
+            SetLockedState(gs.IsTaskSolved(_activeSpec.Id));
+            _prevCodeText = code; _codeField.SetValueWithoutNotify(code); UpdateTokenCounter(code);
 
-            _prevCodeText = code;
-            _codeField.SetValueWithoutNotify(code);
-            UpdateTokenCounter(code);
-
-            _hintDisplayLabel.text = "Select a Hint Tier above if you get stuck (exploring the room gives free intel).";
+            _hintLbl.text = "Select a Hint Tier above if you get stuck (exploring the room gives free intel).";
             _hintScroll.scrollOffset = Vector2.zero;
             SetVerdictOutput("TERMINAL READY", "Write your solution on the left and press RUN / SUBMIT (or Ctrl+Enter).",
                 _activeSpec.IsDamonVoice ? new Color(1f, 0.05f, 0.32f) : new Color(0f, 0.94f, 1f));
         }
 
+        public void LockActiveTaskAsSolved() => SetLockedState(true);
+
+        private void SetLockedState(bool solved)
+        {
+            if (_codeField != null) _codeField.isReadOnly = solved;
+            _submitBtn?.SetEnabled(!solved); _resetBtn?.SetEnabled(!solved);
+            _tabPurgeBtn?.SetEnabled(!solved); _tabWipeBtn?.SetEnabled(!solved);
+        }
+
         private void SwitchChoiceTab(bool easyWipe)
         {
             if (_usingEasyWipeTab == easyWipe || (_activeSpec != null && GameStateManager.EnsureInstance().IsTaskSolved(_activeSpec.Id))) return;
-            SaveCurrentDraft();
-            _usingEasyWipeTab = easyWipe;
-            RefreshTaskView();
-        }
-
-        public void LockActiveTaskAsSolved()
-        {
-            if (_codeField != null) _codeField.isReadOnly = true;
-            if (_submitBtn != null) _submitBtn.SetEnabled(false);
-            if (_resetBtn != null) _resetBtn.SetEnabled(false);
-            if (_tabPurgeBtn != null) _tabPurgeBtn.SetEnabled(false);
-            if (_tabWipeBtn != null) _tabWipeBtn.SetEnabled(false);
+            SaveCurrentDraft(); _usingEasyWipeTab = easyWipe; RefreshTaskView();
         }
 
         private void RevealHint(int tier)
         {
             if (_activeSpec == null) return;
-            var gs = GameStateManager.EnsureInstance();
-            if (gs.difficulty == DifficultyMode.Extreme)
-            {
-                _hintDisplayLabel.text = "EXTREME MODE: Paid hints are disabled — rely on in-world intel!";
-                return;
-            }
-            if (tier >= 2 && gs.TryChargePaidHint(_activeSpec.Id, tier))
-            {
+            if (tier >= 2 && GameStateManager.EnsureInstance().TryChargePaidHint(_activeSpec.Id, tier))
                 StealthAlertHUD.EnsureInstance().ReportHeat(0.5f, $"HINT T{tier}", "Terminal hint query raised Tower Heat (+0.5 Heat).");
-            }
-            _hintDisplayLabel.text = tier == 1 ? _activeSpec.HintTier1 : (tier == 2 ? _activeSpec.HintTier2 : _activeSpec.HintTier3);
+            _hintLbl.text = tier == 1 ? _activeSpec.HintTier1 : _activeSpec.HintTier2;
             _hintScroll.scrollOffset = Vector2.zero;
         }
 
         private void HandleResetClicked()
         {
             if (_activeSpec == null || GameStateManager.EnsureInstance().IsTaskSolved(_activeSpec.Id)) return;
-            string fresh = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternateStarterCode)
-                ? _activeSpec.AlternateStarterCode : _activeSpec.StarterCode;
-            _drafts[GetDraftKey()] = fresh;
-            SetCodeText(fresh, fresh.Length);
-            _codeField.Focus();
+            string fresh = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternateStarterCode) ? _activeSpec.AlternateStarterCode : _activeSpec.StarterCode;
+            _drafts[DraftKey()] = fresh; SetCodeText(fresh, fresh.Length); _codeField.Focus();
         }
 
         private void HandleSubmitClicked()
@@ -343,122 +245,59 @@ namespace BugOut.UI
             OnCodeSubmitted?.Invoke(_activeTerminal, _activeSpec.Id, _codeField.value ?? "", _usingEasyWipeTab);
         }
 
-        private void SetCheatSheetVisible(bool visible)
-        {
-            _cheatSheetOverlay.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-            if (visible) _cheatSheetOverlay.scrollOffset = Vector2.zero;
-        }
-
-        private void SaveCurrentDraft()
-        {
-            if (_activeSpec != null && _codeField != null) _drafts[GetDraftKey()] = _codeField.value ?? "";
-        }
-
+        private void SetCheatSheetVisible(bool v) { _cheatSheet.style.display = v ? DisplayStyle.Flex : DisplayStyle.None; if (v) _cheatSheet.scrollOffset = Vector2.zero; }
+        private void SaveCurrentDraft() { if (_activeSpec != null && _codeField != null) _drafts[DraftKey()] = _codeField.value ?? ""; }
         public void ClearAllDrafts() => _drafts.Clear();
+        private string DraftKey() => $"{_activeSpec.Id}_{(_usingEasyWipeTab ? "wipe" : "main")}";
 
-        private string GetDraftKey() => $"{_activeSpec.Id}_{(_usingEasyWipeTab ? "wipe" : "main")}";
-
-        // =====================================================================
-        // COMPACT UI TOOLKIT TREE (LEFT = CODE EDITOR | RIGHT = TASK PROMPT)
-        // =====================================================================
         private void BuildUI()
         {
-            var doc = BugOutUIToolkitHelper.AttachRuntimeDocument(gameObject, sortingOrder: 100f);
+            var root = UIH.AttachRuntimeDocument(gameObject, 100f).rootVisualElement;
+            _backdrop = UIH.Box(root, "bugout-backdrop"); UIH.SetVisible(_backdrop, false);
+            var win = UIH.Box(_backdrop, "terminal-window");
 
-            _backdrop = AddBox(doc.rootVisualElement, "bugout-backdrop");
-            _backdrop.style.display = DisplayStyle.None;
-            _backdrop.pickingMode = PickingMode.Ignore;
+            var hdr = UIH.Box(win, "terminal-header");
+            var titles = UIH.Box(hdr, "header-titles");
+            _titleLbl = UIH.Lbl(titles, "VANCE SYSTEMS // TERMINAL", true, "terminal-title");
+            _subLbl = UIH.Lbl(titles, "", false, "terminal-subtitle");
+            UIH.Btn(hdr, "EXIT [ESC]", CloseTerminal, "btn", "btn-exit");
 
-            var window = AddBox(_backdrop, "terminal-window");
+            var body = UIH.Box(win, "terminal-body");
+            var left = UIH.Box(body, "pane-left");
+            _dualChoiceBar = UIH.Box(left, "dual-choice-bar"); _dualChoiceBar.style.display = DisplayStyle.None;
+            _tabPurgeBtn = UIH.Btn(_dualChoiceBar, "[1] SURGICAL PURGE (Save Iris)", () => SwitchChoiceTab(false), "choice-tab", "choice-tab-left");
+            _tabWipeBtn = UIH.Btn(_dualChoiceBar, "[2] ERASE EVERYTHING (2-Line Wipe)", () => SwitchChoiceTab(true), "choice-tab");
 
-            // Top header
-            var header = AddBox(window, "terminal-header");
-            var titles = AddBox(header, "header-titles");
-            _topTitleLabel = AddLabel(titles, "VANCE SYSTEMS // TERMINAL", bold: true, "terminal-title");
-            _topSubtitleLabel = AddLabel(titles, "", bold: false, "terminal-subtitle");
-            AddBtn(header, "EXIT [ESC]", CloseTerminal, "btn", "btn-exit");
-
-            var body = AddBox(window, "terminal-body");
-
-            // LEFT PANE (57%): Choice Tabs + Code Editor + Footer
-            var leftPane = AddBox(body, "pane-left");
-            _dualChoiceBar = AddBox(leftPane, "dual-choice-bar");
-            _dualChoiceBar.style.display = DisplayStyle.None;
-            _tabPurgeBtn = AddBtn(_dualChoiceBar, "[1] SURGICAL PURGE (Save Iris)", () => SwitchChoiceTab(false), "choice-tab", "choice-tab-left");
-            _tabWipeBtn = AddBtn(_dualChoiceBar, "[2] ERASE EVERYTHING (2-Line Wipe)", () => SwitchChoiceTab(true), "choice-tab");
-
-            var editorShell = AddBox(leftPane, "code-editor-shell");
+            var shell = UIH.Box(left, "code-editor-shell");
             _codeField = new TextField { multiline = true, isDelayed = false, selectAllOnFocus = false, selectAllOnMouseUp = false, verticalScrollerVisibility = ScrollerVisibility.Auto };
             _codeField.AddToClassList("code-field");
-            _codeField.RegisterValueChangedCallback(OnCodeValueChanged);
+            _codeField.RegisterValueChangedCallback(OnCodeChanged);
             _codeField.RegisterCallback<KeyDownEvent>(OnCodeKeyDown, TrickleDown.TrickleDown);
-            _codeField.RegisterCallback<NavigationMoveEvent>(OnCodeNavigationMove, TrickleDown.TrickleDown);
-            editorShell.Add(_codeField);
+            _codeField.RegisterCallback<NavigationMoveEvent>(OnCodeNavMove, TrickleDown.TrickleDown);
+            shell.Add(_codeField);
 
-            _cheatSheetOverlay = AddScroll(editorShell, "cheatsheet-overlay");
-            _cheatSheetOverlay.style.display = DisplayStyle.None;
-            AddLabel(_cheatSheetOverlay, BugOutTaskCatalog.LanguageCheatSheet, bold: false, "cheatsheet-text");
+            _cheatSheet = UIH.Scroll(shell, "cheatsheet-overlay"); _cheatSheet.style.display = DisplayStyle.None;
+            UIH.Lbl(_cheatSheet, BugOutTaskCatalog.LanguageCheatSheet, false, "cheatsheet-text");
 
-            var footer = AddBox(leftPane, "left-footer");
-            _tokenCountLabel = AddLabel(footer, "SIZE: 0 tokens", bold: true, "token-counter");
-            var footerBtns = AddBox(footer, "footer-buttons");
-            AddBtn(footerBtns, "CHEAT SHEET", () => SetCheatSheetVisible(_cheatSheetOverlay.style.display != DisplayStyle.Flex), "btn");
-            _resetBtn = AddBtn(footerBtns, "RESET", HandleResetClicked, "btn");
-            _submitBtn = AddBtn(footerBtns, "RUN / SUBMIT", HandleSubmitClicked, "btn", "btn-submit");
+            var footer = UIH.Box(left, "left-footer");
+            _tokenLbl = UIH.Lbl(footer, "SIZE: 0 tokens", true, "token-counter");
+            var fBtns = UIH.Box(footer, "footer-buttons");
+            UIH.Btn(fBtns, "CHEAT SHEET", () => SetCheatSheetVisible(_cheatSheet.style.display != DisplayStyle.Flex), "btn");
+            _resetBtn = UIH.Btn(fBtns, "RESET", HandleResetClicked, "btn");
+            _submitBtn = UIH.Btn(fBtns, "RUN / SUBMIT", HandleSubmitClicked, "btn", "btn-submit");
 
-            // RIGHT PANE (43%): Prompt + Exploit + Hints + Verdict
-            var rightPane = AddBox(body, "pane-right");
-            _promptScroll = AddScroll(rightPane, "prompt-scroll");
-            _promptLabel = AddLabel(_promptScroll, "", bold: false, "prompt-text");
+            var right = UIH.Box(body, "pane-right");
+            _promptScroll = UIH.Scroll(right, "prompt-scroll"); _promptLbl = UIH.Lbl(_promptScroll, "", false, "prompt-text");
+            _exploitBanner = UIH.Box(right, "exploit-banner"); _exploitLbl = UIH.Lbl(_exploitBanner, "", true, "exploit-text");
 
-            _exploitBanner = AddBox(rightPane, "exploit-banner");
-            _exploitLabel = AddLabel(_exploitBanner, "", bold: true, "exploit-text");
+            var hintRow = UIH.Box(right, "hint-row");
+            UIH.Btn(hintRow, "HINT T1 (Free)", () => RevealHint(1), "hint-btn", "hint-btn-spacer");
+            UIH.Btn(hintRow, "HINT T2 (+0.5)", () => RevealHint(2), "hint-btn");
+            _hintScroll = UIH.Scroll(right, "hint-scroll"); _hintLbl = UIH.Lbl(_hintScroll, "", false, "hint-text");
 
-            var hintRow = AddBox(rightPane, "hint-row");
-            AddBtn(hintRow, "HINT T1 (Free)", () => RevealHint(1), "hint-btn", "hint-btn-spacer");
-            AddBtn(hintRow, "HINT T2 (+0.5)", () => RevealHint(2), "hint-btn", "hint-btn-spacer");
-            AddBtn(hintRow, "HINT T3 (+0.5)", () => RevealHint(3), "hint-btn");
-
-            _hintScroll = AddScroll(rightPane, "hint-scroll");
-            _hintDisplayLabel = AddLabel(_hintScroll, "", bold: false, "hint-text");
-
-            _verdictBox = AddBox(rightPane, "verdict-box");
-            _verdictHeaderLabel = AddLabel(_verdictBox, "TERMINAL READY", bold: true, "verdict-header");
-            _verdictDetailsLabel = AddLabel(_verdictBox, "", bold: false, "verdict-details");
-        }
-
-        private static VisualElement AddBox(VisualElement parent, params string[] classes)
-        {
-            var el = new VisualElement();
-            foreach (string c in classes) el.AddToClassList(c);
-            parent.Add(el);
-            return el;
-        }
-
-        private static ScrollView AddScroll(VisualElement parent, params string[] classes)
-        {
-            var sv = new ScrollView(ScrollViewMode.Vertical);
-            foreach (string c in classes) sv.AddToClassList(c);
-            parent.Add(sv);
-            return sv;
-        }
-
-        private static Label AddLabel(VisualElement parent, string text, bool bold, params string[] classes)
-        {
-            var lbl = new Label(text);
-            foreach (string c in classes) lbl.AddToClassList(c);
-            if (bold) BugOutUIToolkitHelper.ApplyFont(lbl, BugOutUIToolkitHelper.MonoBold);
-            parent.Add(lbl);
-            return lbl;
-        }
-
-        private static Button AddBtn(VisualElement parent, string text, Action onClick, params string[] classes)
-        {
-            var btn = new Button(onClick) { text = text };
-            foreach (string c in classes) btn.AddToClassList(c);
-            BugOutUIToolkitHelper.ApplyFont(btn, BugOutUIToolkitHelper.MonoBold);
-            parent.Add(btn);
-            return btn;
+            _verdictBox = UIH.Box(right, "verdict-box");
+            _verdictHead = UIH.Lbl(_verdictBox, "TERMINAL READY", true, "verdict-header");
+            _verdictDet = UIH.Lbl(_verdictBox, "", false, "verdict-details");
         }
     }
 }
