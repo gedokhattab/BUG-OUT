@@ -5,11 +5,11 @@ namespace BugOut.Interaction
 {
     /// <summary>
     /// Interactive "GO UP" button inside the elevator cab.
-    /// Left-clicking (via PlayerInteractor) ascends to the next level once unlocked.
+    /// Left-clicking (via PlayerInteract) ascends to the next level once unlocked.
     /// </summary>
-    public class ElevatorButtonInteractable : MonoBehaviour, IInteractable
+    public class ElevatorButton : MonoBehaviour, IInteractable
     {
-        public ElevatorPortalController owner;
+        public Elevator owner;
         private Renderer _renderer;
         private Material _mat;
 
@@ -43,7 +43,7 @@ namespace BugOut.Interaction
             _mat.SetColor("_EmissionColor", c * (unlocked ? 2.2f : 0.8f));
         }
 
-        public void Interact(PlayerInteractor interactor)
+        public void Interact(PlayerInteract interactor)
         {
             if (!CanInteract) return;
             owner.TriggerAscend();

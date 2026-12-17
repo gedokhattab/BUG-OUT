@@ -13,10 +13,10 @@ namespace BugOut.Interaction
 
         public bool CanInteract => true;
 
-        public void Interact(PlayerInteractor interactor)
+        public void Interact(PlayerInteract interactor)
         {
-            GameStateManager.EnsureInstance().UnlockExploit(unlocksExploitId);
-            IntelOverlayUI.EnsureInstance().ShowCard(cardHeader, cardBody, isCrimsonTheme, interactor.Walker);
+            GameManager.EnsureInstance().UnlockExploit(unlocksExploitId);
+            IntelUI.EnsureInstance().ShowCard(cardHeader, cardBody, isCrimsonTheme, interactor.Walker);
         }
     }
 }

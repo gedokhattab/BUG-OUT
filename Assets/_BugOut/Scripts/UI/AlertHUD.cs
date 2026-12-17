@@ -7,16 +7,16 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
-using UIH = BugOut.UI.BugOutUIToolkitHelper;
+using UIH = BugOut.UI.UIHelper;
 
 namespace BugOut.UI
 {
     /// <summary>
     /// Persistent stealth HUD: half-pip Heat bar (0..3), banners, 3/3 pursuit dispatch, and BUSTED / Ending modals.
     /// </summary>
-    public class StealthAlertHUD : MonoBehaviour
+    public class AlertHUD : MonoBehaviour
     {
-        public static StealthAlertHUD Instance { get; private set; }
+        public static AlertHUD Instance { get; private set; }
         public event Action<bool> OnEndingTriggered;
         public bool IsBustedOpen => _bustedOpen;
         public bool IsEndingOpen => _endingOpen;
@@ -27,11 +27,11 @@ namespace BugOut.UI
         private Coroutine _bannerRoutine;
         private bool _lockdownDispatched, _bustedOpen, _endingOpen;
 
-        public static StealthAlertHUD EnsureInstance()
+        public static AlertHUD EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var ex = FindFirstObjectByType<StealthAlertHUD>();
-            Instance = ex != null ? ex : new GameObject("BugOut_StealthAlertHUD").AddComponent<StealthAlertHUD>();
+            var ex = FindFirstObjectByType<AlertHUD>();
+            Instance = ex != null ? ex : new GameObject("BugOut_StealthAlertHUD").AddComponent<AlertHUD>();
             return Instance;
         }
 
@@ -40,7 +40,7 @@ namespace BugOut.UI
             if (Instance != null && Instance != this) { Destroy(gameObject); return; }
             Instance = this; DontDestroyOnLoad(gameObject);
             BuildUI();
-            var gs = GameStateManager.EnsureInstance();
+            var gs = GameManager.EnsureInstance();
             gs.OnAlertChanged -= RefreshPips; gs.OnAlertChanged += RefreshPips;
             SceneManager.sceneLoaded -= OnSceneLoaded; SceneManager.sceneLoaded += OnSceneLoaded;
             RefreshPips(gs.alertPips, gs.maxAlertPips);
@@ -48,7 +48,7 @@ namespace BugOut.UI
 
         private void OnDestroy()
         {
-            if (GameStateManager.Instance != null) GameStateManager.Instance.OnAlertChanged -= RefreshPips;
+            if (GameManager.Instance != null) GameManager.Instance.OnAlertChanged -= RefreshPips;
             SceneManager.sceneLoaded -= OnSceneLoaded;
         }
 
@@ -56,17 +56,17 @@ namespace BugOut.UI
         {
             _lockdownDispatched = _bustedOpen = _endingOpen = false;
             UIH.SetVisible(_modalBackdrop, false);
-            var gs = GameStateManager.EnsureInstance();
+            var gs = GameManager.EnsureInstance();
             RefreshPips(gs.alertPips, gs.maxAlertPips);
         }
 
         public void ReportDetection(string src, string msg, bool forceReset = false) =>
-            ReportHeat(forceReset ? GameStateManager.EnsureInstance().maxAlertPips : 1f, src, msg);
+            ReportHeat(forceReset ? GameManager.EnsureInstance().maxAlertPips : 1f, src, msg);
 
         public void ReportHeat(float delta, string src, string msg)
         {
             if (_bustedOpen) return;
-            var gs = GameStateManager.EnsureInstance();
+            var gs = GameManager.EnsureInstance();
             gs.AddAlertPip(delta);
             if (gs.IsMaxAlert) DispatchLockdown($"{src} pushed Tower Heat to {gs.alertPips:0.#}/{gs.maxAlertPips:0.#}!");
             else ShowBanner($"{src} // HEAT {gs.alertPips:0.#}/{gs.maxAlertPips:0.#}", msg, 2.5f, true);
@@ -76,9 +76,9 @@ namespace BugOut.UI
         {
             if (_lockdownDispatched || _bustedOpen) return;
             _lockdownDispatched = true;
-            if (TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen) TerminalUIController.Instance.CloseTerminal();
-            if (IntelOverlayUI.Instance != null && IntelOverlayUI.Instance.IsOpen) IntelOverlayUI.Instance.Close();
-            if (BugOutGuardAI.DispatchFloorEnforcer(reason)) return;
+            if (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen) TerminalUI.Instance.CloseTerminal();
+            if (IntelUI.Instance != null && IntelUI.Instance.IsOpen) IntelUI.Instance.Close();
+            if (GuardAI.DispatchFloorEnforcer(reason)) return;
 
             string sn = SceneManager.GetActiveScene().name;
             string who = sn.Contains("Level1") ? "HARU SATO" : (sn.Contains("Level2") ? "ARTHUR PENDELTON" : "AGENT FRANKIE RUSSO");
@@ -94,10 +94,10 @@ namespace BugOut.UI
             if (_bustedOpen || _endingOpen) return;
             if (_modalBackdrop == null) BuildUI();
             _bustedOpen = true;
-            if (TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen) TerminalUIController.Instance.CloseTerminal();
-            if (IntelOverlayUI.Instance != null && IntelOverlayUI.Instance.IsOpen) IntelOverlayUI.Instance.Close();
+            if (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen) TerminalUI.Instance.CloseTerminal();
+            if (IntelUI.Instance != null && IntelUI.Instance.IsOpen) IntelUI.Instance.Close();
 
-            var gs = GameStateManager.EnsureInstance();
+            var gs = GameManager.EnsureInstance();
             if (!gs.IsMaxAlert) gs.AddAlertPip(gs.maxAlertPips);
 
             _modalBackdrop.EnableInClassList("theme-damon", true);
@@ -106,7 +106,7 @@ namespace BugOut.UI
             _modGuard.text = $"APPREHENDED BY {guardName.ToUpperInvariant()}";
             _modReason.text = $"{reason}\n\nYour badge has been confiscated and security escorted you out of Vance Tower.";
             _modBtn.text = "RESTART HEIST — LEVEL 1 [ENTER / R]";
-            BugOutAudioManager.EnsureInstance().PlayGuardBusted();
+            AudioManager.EnsureInstance().PlayGuardBusted();
             OpenModal();
         }
 
@@ -116,7 +116,7 @@ namespace BugOut.UI
             if (_modalBackdrop == null) BuildUI();
             _endingOpen = true;
             OnEndingTriggered?.Invoke(savedIris);
-            if (!BugOutCutscenePlayer.EnsureInstance().PlayFolder("Ending", () => PresentEndingModal(savedIris)))
+            if (!CutscenePlayer.EnsureInstance().PlayFolder("Ending", () => PresentEndingModal(savedIris)))
                 PresentEndingModal(savedIris);
         }
 
@@ -135,9 +135,9 @@ namespace BugOut.UI
 
         private void OpenModal()
         {
-            if (BugOutMenuUI.Instance != null && BugOutMenuUI.Instance.IsOpen) BugOutMenuUI.Instance.Close();
+            if (MenuUI.Instance != null && MenuUI.Instance.IsOpen) MenuUI.Instance.Close();
             UIH.SetVisible(_modalBackdrop, true);
-            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
+            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<PlayerMovement>();
             if (walker != null) walker.SetInputLocked(true, true);
             UIH.SetCursor(true);
         }
@@ -147,15 +147,15 @@ namespace BugOut.UI
             _bustedOpen = _endingOpen = _lockdownDispatched = false;
             UIH.SetVisible(_modalBackdrop, false);
             Time.timeScale = 1f; AudioListener.pause = false;
-            GameStateManager.EnsureInstance().ResetEntireRun();
-            TerminalUIController.Instance?.ClearAllDrafts();
+            GameManager.EnsureInstance().ResetEntireRun();
+            TerminalUI.Instance?.ClearAllDrafts();
             UIH.SetCursor(false);
             SceneManager.LoadScene("Level1_Lobby");
         }
 
         private void Update()
         {
-            if ((!_bustedOpen && !_endingOpen) || BugOutCutscenePlayer.IsAnyPlaying) return;
+            if ((!_bustedOpen && !_endingOpen) || CutscenePlayer.IsAnyPlaying) return;
             UIH.EnsureCursorUnlocked();
             var kb = Keyboard.current;
             if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame))
@@ -217,7 +217,7 @@ namespace BugOut.UI
 
             var row = UIH.Box(card); row.style.flexDirection = FlexDirection.Row; row.style.justifyContent = Justify.Center;
             _modBtn = UIH.Btn(row, "RESTART HEIST — LEVEL 1 [ENTER / R]", RestartHeist, "btn", "btn-submit", "busted-btn");
-            var exitBtn = UIH.Btn(row, "EXIT", BugOutMenuUI.QuitGame, "btn", "btn-exit", "busted-btn");
+            var exitBtn = UIH.Btn(row, "EXIT", MenuUI.QuitGame, "btn", "btn-exit", "busted-btn");
             exitBtn.style.marginLeft = 12f;
         }
     }

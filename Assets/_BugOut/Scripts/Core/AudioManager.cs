@@ -6,9 +6,9 @@ using UnityEngine;
 
 namespace BugOut.Core
 {
-    public class BugOutAudioManager : MonoBehaviour
+    public class AudioManager : MonoBehaviour
     {
-        public static BugOutAudioManager Instance { get; private set; }
+        public static AudioManager Instance { get; private set; }
 
         private AudioSource _voSource, _barkSource;
         private readonly Dictionary<string, AudioClip> _cache = new Dictionary<string, AudioClip>();
@@ -17,11 +17,11 @@ namespace BugOut.Core
         private bool _l2DecoyPlayed, _victorChallengePlayed, _finalRackPlayed, _skipNextBustedBark, _keepAcrossNextLoad;
         private int _pursuitBarkIdx;
 
-        public static BugOutAudioManager EnsureInstance()
+        public static AudioManager EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var ex = FindFirstObjectByType<BugOutAudioManager>();
-            return Instance = ex != null ? ex : new GameObject("BugOut_AudioManager").AddComponent<BugOutAudioManager>();
+            var ex = FindFirstObjectByType<AudioManager>();
+            return Instance = ex != null ? ex : new GameObject("BugOut_AudioManager").AddComponent<AudioManager>();
         }
 
         private void Awake()
@@ -31,13 +31,13 @@ namespace BugOut.Core
             DontDestroyOnLoad(gameObject);
             _voSource = AddSrc(0.95f);
             _barkSource = AddSrc(1.0f);
-            var jm = BugOutJudgeManager.EnsureInstance();
+            var jm = CodeJudge.EnsureInstance();
             jm.OnTaskJudged -= HandleTaskJudged;
             jm.OnTaskJudged += HandleTaskJudged;
         }
 
         private AudioSource AddSrc(float vol) { var s = gameObject.AddComponent<AudioSource>(); s.playOnAwake = false; s.spatialBlend = 0f; s.volume = vol; return s; }
-        private void OnDestroy() { if (BugOutJudgeManager.Instance != null) BugOutJudgeManager.Instance.OnTaskJudged -= HandleTaskJudged; }
+        private void OnDestroy() { if (CodeJudge.Instance != null) CodeJudge.Instance.OnTaskJudged -= HandleTaskJudged; }
 
         public void OnLevelStarted(string sceneName)
         {
@@ -63,20 +63,20 @@ namespace BugOut.Core
             if (_voSource != null) _voSource.Stop();
         }
 
-        private void HandleTaskJudged(CodingTerminalInteractable term, BugOutTaskId taskId, JudgeVerdict v)
+        private void HandleTaskJudged(Terminal term, TaskId taskId, JudgeVerdict v)
         {
             if (v == null) return;
             if (v.Passed)
             {
-                if (taskId == BugOutTaskId.Level1_BadgeChecksum) PlaySeq(0.1f, "VO_Iris_L1_Pass");
-                else if (taskId == BugOutTaskId.Level2_ElevatorPassword) PlaySeq(0.1f, "VO_Iris_L2_Pass", "VO_Iris_04_L3A_Cutoff");
-                else if (taskId == BugOutTaskId.Level3A_VanceDuel) PlaySeq(0.15f, "VO_Victor_02_L3A_Defeated", "VO_Damon_03_L3A_Hesitation");
-                else if (taskId == BugOutTaskId.Level3B_FirewallMaze) PlaySeq(0.1f, "VO_Damon_L3B1_Pass");
+                if (taskId == TaskId.Level1_BadgeChecksum) PlaySeq(0.1f, "VO_Iris_L1_Pass");
+                else if (taskId == TaskId.Level2_ElevatorPassword) PlaySeq(0.1f, "VO_Iris_L2_Pass", "VO_Iris_04_L3A_Cutoff");
+                else if (taskId == TaskId.Level3A_VanceDuel) PlaySeq(0.15f, "VO_Victor_02_L3A_Defeated", "VO_Damon_03_L3A_Hesitation");
+                else if (taskId == TaskId.Level3B_FirewallMaze) PlaySeq(0.1f, "VO_Damon_L3B1_Pass");
                 else if (v.UsedEasyWipe) PlaySeq(0.1f, "VO_Damon_L3B2_EraseAll");
                 else PlaySeq(0.1f, "VO_Damon_L3B2_SaveIris", "VO_Iris_06_Ending_Saved");
                 return;
             }
-            if (taskId == BugOutTaskId.Level2_ElevatorPassword && v.Kind == VerdictKind.WrongAnswer && !_l2DecoyPlayed)
+            if (taskId == TaskId.Level2_ElevatorPassword && v.Kind == VerdictKind.WrongAnswer && !_l2DecoyPlayed)
             {
                 _l2DecoyPlayed = true;
                 PlaySeq(0.1f, "VO_Iris_03_L2_DecoyTrap");
@@ -84,10 +84,10 @@ namespace BugOut.Core
             }
             string prefix = taskId switch
             {
-                BugOutTaskId.Level1_BadgeChecksum => "VO_Iris_L1_",
-                BugOutTaskId.Level2_ElevatorPassword => "VO_Iris_L2_",
-                BugOutTaskId.Level3A_VanceDuel => "VO_Damon_L3A_",
-                BugOutTaskId.Level3B_FirewallMaze => "VO_Damon_L3B1_",
+                TaskId.Level1_BadgeChecksum => "VO_Iris_L1_",
+                TaskId.Level2_ElevatorPassword => "VO_Iris_L2_",
+                TaskId.Level3A_VanceDuel => "VO_Damon_L3A_",
+                TaskId.Level3B_FirewallMaze => "VO_Damon_L3B1_",
                 _ => "VO_Damon_L3B2_"
             };
             string suffix = v.Kind switch

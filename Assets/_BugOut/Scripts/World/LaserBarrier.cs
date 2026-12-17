@@ -9,7 +9,7 @@ namespace BugOut.World
     /// <summary>
     /// Level 3B walk-through Firewall Laser barrier: adds +1.0 Heat on pass-through; disables when FirewallMaze is solved.
     /// </summary>
-    public class FirewallLaserHazard : MonoBehaviour
+    public class LaserBarrier : MonoBehaviour
     {
         public float cooldownSeconds = 1.6f;
         private Bounds _beamBounds;
@@ -35,12 +35,12 @@ namespace BugOut.World
             }
         }
 
-        private void OnEnable() { var jm = BugOutJudgeManager.EnsureInstance(); jm.OnTaskJudged -= HandleJudged; jm.OnTaskJudged += HandleJudged; }
-        private void OnDisable() { if (BugOutJudgeManager.Instance != null) BugOutJudgeManager.Instance.OnTaskJudged -= HandleJudged; }
+        private void OnEnable() { var jm = CodeJudge.EnsureInstance(); jm.OnTaskJudged -= HandleJudged; jm.OnTaskJudged += HandleJudged; }
+        private void OnDisable() { if (CodeJudge.Instance != null) CodeJudge.Instance.OnTaskJudged -= HandleJudged; }
 
-        private void HandleJudged(CodingTerminalInteractable term, BugOutTaskId taskId, JudgeVerdict v)
+        private void HandleJudged(Terminal term, TaskId taskId, JudgeVerdict v)
         {
-            if (_disabled || taskId != BugOutTaskId.Level3B_FirewallMaze || v == null || !v.Passed) return;
+            if (_disabled || taskId != TaskId.Level3B_FirewallMaze || v == null || !v.Passed) return;
             _disabled = true;
             foreach (var t in GetComponentsInChildren<Transform>(true))
                 if (t != transform && (t.name.ToLowerInvariant().Contains("beam") || t.name.ToLowerInvariant().Contains("laser")))
@@ -53,7 +53,7 @@ namespace BugOut.World
             var player = GameObject.Find("Player_1stPerson");
             if (player == null || !_beamBounds.Contains(player.transform.position + Vector3.up * 0.9f)) return;
             _cd = cooldownSeconds;
-            StealthAlertHUD.EnsureInstance().ReportHeat(1f, "FIREWALL LASER", "Tripped firewall laser beam (+1.0 Heat)! Solve Firewall Maze to disable lasers.");
+            AlertHUD.EnsureInstance().ReportHeat(1f, "FIREWALL LASER", "Tripped firewall laser beam (+1.0 Heat)! Solve Firewall Maze to disable lasers.");
         }
     }
 }

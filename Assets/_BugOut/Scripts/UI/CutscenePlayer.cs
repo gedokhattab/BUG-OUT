@@ -7,16 +7,16 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
 using UnityEngine.Video;
-using UIH = BugOut.UI.BugOutUIToolkitHelper;
+using UIH = BugOut.UI.UIHelper;
 
 namespace BugOut.UI
 {
     /// <summary>
     /// Fullscreen URP-safe VideoPlayer overlay for Intro and Ending cutscenes (StreamingAssets/Videos/<subfolder>/).
     /// </summary>
-    public class BugOutCutscenePlayer : MonoBehaviour
+    public class CutscenePlayer : MonoBehaviour
     {
-        public static BugOutCutscenePlayer Instance { get; private set; }
+        public static CutscenePlayer Instance { get; private set; }
         public static bool IsAnyPlaying => Instance != null && Instance.IsPlaying;
         public bool IsPlaying { get; private set; }
 
@@ -30,11 +30,11 @@ namespace BugOut.UI
         private float _startedRealtime;
         private bool _clipEnded, _clipError;
 
-        public static BugOutCutscenePlayer EnsureInstance()
+        public static CutscenePlayer EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var ex = FindFirstObjectByType<BugOutCutscenePlayer>();
-            Instance = ex != null ? ex : new GameObject("BugOut_CutscenePlayer").AddComponent<BugOutCutscenePlayer>();
+            var ex = FindFirstObjectByType<CutscenePlayer>();
+            Instance = ex != null ? ex : new GameObject("BugOut_CutscenePlayer").AddComponent<CutscenePlayer>();
             return Instance;
         }
 
@@ -57,9 +57,9 @@ namespace BugOut.UI
             if (_playRoutine != null) StopCoroutine(_playRoutine);
             _onComplete = onComplete; IsPlaying = true; _startedRealtime = Time.unscaledTime;
 
-            BugOutAudioManager.EnsureInstance().StopAllVO();
+            AudioManager.EnsureInstance().StopAllVO();
             Time.timeScale = 0f; AudioListener.pause = true;
-            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
+            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<PlayerMovement>();
             if (walker != null) walker.SetInputLocked(true, false);
             UIH.SetCursor(false);
 
@@ -97,7 +97,7 @@ namespace BugOut.UI
             UIH.SetOrder(_doc, -20f); UIH.SetVisible(_backdrop, false);
 
             Time.timeScale = 1f; AudioListener.pause = false;
-            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
+            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<PlayerMovement>();
             if (walker != null) walker.SetInputLocked(false, false);
             UIH.SetCursor(false);
 

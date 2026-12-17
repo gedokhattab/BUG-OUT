@@ -13,9 +13,9 @@ namespace BugOut.World
     /// Controls an elevator prefab (BugOut_Elevator.prefab) or a sliding blast door (isDoorOnly = true).
     /// Unlocks on requiredTask pass and cools Tower Heat by -1.0 when ascending to the next floor.
     /// </summary>
-    public class ElevatorPortalController : MonoBehaviour
+    public class Elevator : MonoBehaviour
     {
-        public BugOutTaskId requiredTask;
+        public TaskId requiredTask;
         public string nextSceneName = "", unlockTitle = "ELEVATOR UNLOCKED", unlockMessage = "Enter the elevator and click the green UP button to ascend.";
         public bool isDoorOnly;
 
@@ -25,7 +25,7 @@ namespace BugOut.World
 
         private Light _statusLight;
         private Material _headerStripMat;
-        private ElevatorButtonInteractable _upButton;
+        private ElevatorButton _upButton;
         private readonly List<(Transform t, Vector3 closed, Vector3 open, bool local)> _doors = new List<(Transform, Vector3, Vector3, bool)>();
         private readonly List<GameObject> _externalDoors = new List<GameObject>();
         private float _doorOpenT;
@@ -33,7 +33,8 @@ namespace BugOut.World
 
         private void Start()
         {
-            if (!isDoorOnly)
+            if (isDoorOnly) RegisterDoorObject(gameObject, new Vector3(0f, 3f, 0f));
+            else
             {
                 var cab = transform.Find("Elevator_Cab_Structure");
                 if (cab != null)
@@ -42,7 +43,7 @@ namespace BugOut.World
                     AddCabDoor(cab.Find("Door_Right"), 1.02f);
                     var strip = cab.Find("Frame_Status_Strip")?.GetComponent<Renderer>();
                     if (strip != null) _headerStripMat = strip.material;
-                    _upButton = cab.Find("Button_GoUp")?.GetComponent<ElevatorButtonInteractable>();
+                    _upButton = cab.Find("Button_GoUp")?.GetComponent<ElevatorButton>();
                     if (_upButton != null) _upButton.owner = this;
                 }
             }
@@ -56,8 +57,8 @@ namespace BugOut.World
             _doors.Add((d, d.localPosition, d.localPosition + new Vector3(dx, 0f, 0f), true));
         }
 
-        private void OnEnable() { var jm = BugOutJudgeManager.EnsureInstance(); jm.OnTaskJudged -= HandleJudged; jm.OnTaskJudged += HandleJudged; }
-        private void OnDisable() { if (BugOutJudgeManager.Instance != null) BugOutJudgeManager.Instance.OnTaskJudged -= HandleJudged; }
+        private void OnEnable() { var jm = CodeJudge.EnsureInstance(); jm.OnTaskJudged -= HandleJudged; jm.OnTaskJudged += HandleJudged; }
+        private void OnDisable() { if (CodeJudge.Instance != null) CodeJudge.Instance.OnTaskJudged -= HandleJudged; }
 
         public void RegisterDoorObject(GameObject doorGo, Vector3 worldSlideOffset)
         {
@@ -66,7 +67,7 @@ namespace BugOut.World
             _doors.Add((doorGo.transform, doorGo.transform.position, doorGo.transform.position + worldSlideOffset, false));
         }
 
-        private void HandleJudged(CodingTerminalInteractable term, BugOutTaskId taskId, JudgeVerdict v)
+        private void HandleJudged(Terminal term, TaskId taskId, JudgeVerdict v)
         {
             if (!IsUnlocked && taskId == requiredTask && v != null && v.Passed) Unlock();
         }
@@ -82,28 +83,28 @@ namespace BugOut.World
 
             foreach (var door in _externalDoors)
                 if (door != null) foreach (var col in door.GetComponentsInChildren<Collider>()) if (!col.isTrigger) col.enabled = false;
-            StealthAlertHUD.EnsureInstance().ShowStatusBanner(unlockTitle, unlockMessage, 4.8f);
+            AlertHUD.EnsureInstance().ShowStatusBanner(unlockTitle, unlockMessage, 4.8f);
         }
 
         public void TriggerAscend()
         {
             if (!IsUnlocked || IsAscending || string.IsNullOrEmpty(nextSceneName)) return;
             IsAscending = _closing = IsAnyAscending = true;
-            if (requiredTask == BugOutTaskId.Level2_ElevatorPassword) BugOutAudioManager.EnsureInstance().PlayDamonElevatorTakeover();
+            if (requiredTask == TaskId.Level2_ElevatorPassword) AudioManager.EnsureInstance().PlayDamonElevatorTakeover();
             StartCoroutine(AscendRoutine());
         }
 
         private IEnumerator AscendRoutine()
         {
-            bool finale = requiredTask == BugOutTaskId.Level3B_FinalChoice;
-            StealthAlertHUD.EnsureInstance().ShowStatusBanner(finale ? "EXTRACTING" : "ASCENDING",
+            bool finale = requiredTask == TaskId.Level3B_FinalChoice;
+            AlertHUD.EnsureInstance().ShowStatusBanner(finale ? "EXTRACTING" : "ASCENDING",
                 finale ? "Sealing elevator doors — exiting Vance Tower..." : $"Closing doors — moving to {nextSceneName.Replace("_", " ")}...", 2f);
             yield return new WaitForSeconds(0.85f);
 
-            TerminalUIController.EnsureInstance().CloseTerminal();
+            TerminalUI.EnsureInstance().CloseTerminal();
             IsAnyAscending = false;
-            var gs = GameStateManager.EnsureInstance();
-            if (finale) { StealthAlertHUD.EnsureInstance().ShowEndingScreen(gs.finalChoice != FinalEndingChoice.WipedAll); yield break; }
+            var gs = GameManager.EnsureInstance();
+            if (finale) { AlertHUD.EnsureInstance().ShowEndingScreen(gs.finalChoice != FinalEndingChoice.WipedAll); yield break; }
 
             gs.CoolDownOnLevelClear(1f);
             SceneManager.LoadScene(nextSceneName);

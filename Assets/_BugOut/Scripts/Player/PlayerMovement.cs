@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 namespace BugOut.Player
 {
     [RequireComponent(typeof(CharacterController))]
-    public class BugOutFirstPersonWalker : MonoBehaviour
+    public class PlayerMovement : MonoBehaviour
     {
         [Header("Movement")]
         public float walkSpeed = 5.4f, sprintSpeed = 8.6f, crouchSpeed = 3.0f;

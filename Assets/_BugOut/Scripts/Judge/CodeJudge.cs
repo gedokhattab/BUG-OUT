@@ -25,10 +25,10 @@ namespace BugOut.Judge
     /// <summary>
     /// Runs StreamingAssets/Judge/judge_runner.py asynchronously with a 2.5s timeout and dispatches JSON verdicts.
     /// </summary>
-    public class BugOutJudgeManager : MonoBehaviour
+    public class CodeJudge : MonoBehaviour
     {
-        public static BugOutJudgeManager Instance { get; private set; }
-        public event Action<CodingTerminalInteractable, BugOutTaskId, JudgeVerdict> OnTaskJudged;
+        public static CodeJudge Instance { get; private set; }
+        public event Action<Terminal, TaskId, JudgeVerdict> OnTaskJudged;
 
         private const int TimeoutMs = 2500;
         private readonly ConcurrentQueue<Action> _queue = new ConcurrentQueue<Action>();
@@ -37,11 +37,11 @@ namespace BugOut.Judge
         [Serializable] private class Req { public string taskId, code; public bool easyWipe, isDamonVoice, sliceUnlocked, counterUnlocked, dequeUnlocked; public int tokens, parTokens; }
         [Serializable] private class Res { public string kind, tier, header, details; public bool usedEasyWipe; public int tokens, totalOps, testsPassed, totalTests; }
 
-        public static BugOutJudgeManager EnsureInstance()
+        public static CodeJudge EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var ex = FindFirstObjectByType<BugOutJudgeManager>();
-            Instance = ex != null ? ex : new GameObject("BugOut_JudgeManager").AddComponent<BugOutJudgeManager>();
+            var ex = FindFirstObjectByType<CodeJudge>();
+            Instance = ex != null ? ex : new GameObject("BugOut_JudgeManager").AddComponent<CodeJudge>();
             return Instance;
         }
 
@@ -55,29 +55,29 @@ namespace BugOut.Judge
 
         public void HookTerminal()
         {
-            var ui = TerminalUIController.EnsureInstance();
+            var ui = TerminalUI.EnsureInstance();
             ui.OnCodeSubmitted -= OnSubmit;
             ui.OnCodeSubmitted += OnSubmit;
         }
 
         private void Update() { while (_queue.TryDequeue(out var a)) a?.Invoke(); }
 
-        private void OnSubmit(CodingTerminalInteractable terminal, BugOutTaskId taskId, string code, bool easyWipe)
+        private void OnSubmit(Terminal terminal, TaskId taskId, string code, bool easyWipe)
         {
             if (_busy) return;
-            var gs = GameStateManager.EnsureInstance();
+            var gs = GameManager.EnsureInstance();
             if (gs.IsTaskSolved(taskId)) return; // Already locked/solved
 
             _busy = true;
-            var ui = TerminalUIController.EnsureInstance();
-            var spec = BugOutTaskCatalog.Get(taskId);
+            var ui = TerminalUI.EnsureInstance();
+            var spec = TaskCatalog.Get(taskId);
 
             string script = Path.Combine(Application.streamingAssetsPath, "Judge", "judge_runner.py");
             string bundled = Path.Combine(Application.streamingAssetsPath, "Judge", "python", "python.exe");
             var req = new Req
             {
                 taskId = taskId.ToString(), code = code ?? "", easyWipe = easyWipe,
-                tokens = BugOutTaskCatalog.CountPythonTokens(code), parTokens = spec.ParTokens,
+                tokens = TaskCatalog.CountPythonTokens(code), parTokens = spec.ParTokens,
                 isDamonVoice = spec.IsDamonVoice, sliceUnlocked = gs.IsExploitUnlocked("slice_step"),
                 counterUnlocked = gs.IsExploitUnlocked("counter"), dequeUnlocked = gs.IsExploitUnlocked("deque")
             };
@@ -99,7 +99,7 @@ namespace BugOut.Judge
                     }
                     else
                     {
-                        StealthAlertHUD.EnsureInstance().ReportHeat(0.5f, "TERMINAL TRACE", $"{v.Header} (+0.5 Heat)");
+                        AlertHUD.EnsureInstance().ReportHeat(0.5f, "TERMINAL TRACE", $"{v.Header} (+0.5 Heat)");
                     }
                     OnTaskJudged?.Invoke(terminal, taskId, v);
                 });

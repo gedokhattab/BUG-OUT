@@ -9,9 +9,9 @@ namespace BugOut.World
     /// <summary>
     /// Level 2 decoy: WrongAnswer on Executive Lift slides open Frankie Russo's door for 5s, then auto-closes.
     /// </summary>
-    public class DecoyDoorTrap : MonoBehaviour
+    public class DecoyDoor : MonoBehaviour
     {
-        public BugOutGuardAI russo;
+        public GuardAI russo;
         public float slideDistance = 0.9f, slideSeconds = 1f, autoCloseDelay = 5f;
 
         private readonly List<(Transform t, Vector3 closed, Vector3 open)> _doors = new List<(Transform, Vector3, Vector3)>();
@@ -37,12 +37,12 @@ namespace BugOut.World
             }
         }
 
-        private void OnEnable() { var jm = BugOutJudgeManager.EnsureInstance(); jm.OnTaskJudged -= HandleJudged; jm.OnTaskJudged += HandleJudged; }
-        private void OnDisable() { if (BugOutJudgeManager.Instance != null) BugOutJudgeManager.Instance.OnTaskJudged -= HandleJudged; }
+        private void OnEnable() { var jm = CodeJudge.EnsureInstance(); jm.OnTaskJudged -= HandleJudged; jm.OnTaskJudged += HandleJudged; }
+        private void OnDisable() { if (CodeJudge.Instance != null) CodeJudge.Instance.OnTaskJudged -= HandleJudged; }
 
-        private void HandleJudged(CodingTerminalInteractable term, BugOutTaskId taskId, JudgeVerdict v)
+        private void HandleJudged(Terminal term, TaskId taskId, JudgeVerdict v)
         {
-            if (taskId != BugOutTaskId.Level2_ElevatorPassword || v == null) return;
+            if (taskId != TaskId.Level2_ElevatorPassword || v == null) return;
             if (v.Passed) SetDoorOpen(false);
             else if (v.Kind == VerdictKind.WrongAnswer) { SetDoorOpen(true); _openTimer = autoCloseDelay; }
         }

@@ -2,29 +2,29 @@ using BugOut.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
-using UIH = BugOut.UI.BugOutUIToolkitHelper;
+using UIH = BugOut.UI.UIHelper;
 
 namespace BugOut.UI
 {
     /// <summary>
     /// UI Toolkit modal card for inspecting in-world notes, coworker badges, and whiteboards.
     /// </summary>
-    public class IntelOverlayUI : MonoBehaviour
+    public class IntelUI : MonoBehaviour
     {
-        public static IntelOverlayUI Instance { get; private set; }
+        public static IntelUI Instance { get; private set; }
         public bool IsOpen { get; private set; }
 
         private VisualElement _backdrop;
         private Label _headerLabel, _bodyLabel;
         private ScrollView _bodyScroll;
-        private BugOutFirstPersonWalker _walker;
+        private PlayerMovement _walker;
         private int _openedFrame;
 
-        public static IntelOverlayUI EnsureInstance()
+        public static IntelUI EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var ex = FindFirstObjectByType<IntelOverlayUI>();
-            Instance = ex != null ? ex : new GameObject("BugOut_IntelOverlayUI").AddComponent<IntelOverlayUI>();
+            var ex = FindFirstObjectByType<IntelUI>();
+            Instance = ex != null ? ex : new GameObject("BugOut_IntelOverlayUI").AddComponent<IntelUI>();
             return Instance;
         }
 
@@ -35,7 +35,7 @@ namespace BugOut.UI
             BuildUI();
         }
 
-        public void ShowCard(string header, string body, bool crimsonTheme, BugOutFirstPersonWalker walker)
+        public void ShowCard(string header, string body, bool crimsonTheme, PlayerMovement walker)
         {
             UIH.EnsureEventSystem();
             if (_backdrop == null) BuildUI();

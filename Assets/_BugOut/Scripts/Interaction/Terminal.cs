@@ -4,15 +4,15 @@ using UnityEngine;
 
 namespace BugOut.Interaction
 {
-    public class CodingTerminalInteractable : MonoBehaviour, IInteractable
+    public class Terminal : MonoBehaviour, IInteractable
     {
-        public BugOutTaskId taskId = BugOutTaskId.Level1_BadgeChecksum;
+        public TaskId taskId = TaskId.Level1_BadgeChecksum;
         public bool overrideDamonTheme;
         public Transform customCameraPoint;
 
-        public bool CanInteract => !GameStateManager.EnsureInstance().IsTaskSolved(taskId);
+        public bool CanInteract => !GameManager.EnsureInstance().IsTaskSolved(taskId);
 
-        public void Interact(PlayerInteractor interactor)
+        public void Interact(PlayerInteract interactor)
         {
             Vector3 focusPos;
             Quaternion focusRot;
@@ -34,9 +34,9 @@ namespace BugOut.Interaction
                 focusRot = Quaternion.LookRotation((anchor - focusPos).normalized, Vector3.up);
             }
 
-            TerminalUIController.EnsureInstance().OpenTerminal(this, interactor.Walker, focusPos, focusRot);
-            if (taskId == BugOutTaskId.Level3B_FinalChoice)
-                BugOutAudioManager.EnsureInstance().PlayFinalRackIntro();
+            TerminalUI.EnsureInstance().OpenTerminal(this, interactor.Walker, focusPos, focusRot);
+            if (taskId == TaskId.Level3B_FinalChoice)
+                AudioManager.EnsureInstance().PlayFinalRackIntro();
         }
 
         private static Transform FindChild(Transform root, string name)

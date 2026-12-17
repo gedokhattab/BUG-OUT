@@ -5,7 +5,7 @@ namespace BugOut.World
     /// <summary>
     /// Shared range + FOV cone + raycast line-of-sight detector with dynamic SpotLight feedback for cameras & guards.
     /// </summary>
-    public class VisionConeDetector : MonoBehaviour
+    public class VisionCone : MonoBehaviour
     {
         public float detectionRange = 8f, fieldOfView = 48f, buildUpSeconds = 0.85f, decayRate = 1.4f, cooldownSeconds = 3f;
         [Range(0.3f, 1f)] public float crouchRangeMultiplier = 0.7f;

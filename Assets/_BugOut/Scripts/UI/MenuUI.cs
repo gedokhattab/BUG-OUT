@@ -4,16 +4,16 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UIElements;
-using UIH = BugOut.UI.BugOutUIToolkitHelper;
+using UIH = BugOut.UI.UIHelper;
 
 namespace BugOut.UI
 {
     /// <summary>
     /// Minimal Main Menu (on Level 1 launch) & Pause Menu (ESC/P) with START/RESUME, RESTART, EXIT.
     /// </summary>
-    public class BugOutMenuUI : MonoBehaviour
+    public class MenuUI : MonoBehaviour
     {
-        public static BugOutMenuUI Instance { get; private set; }
+        public static MenuUI Instance { get; private set; }
         public bool IsOpen { get; private set; }
 
         private UIDocument _doc;
@@ -23,11 +23,11 @@ namespace BugOut.UI
         private bool _isTitleMode, _titleShownOnce, _skipNextTitle, _otherModalPrevFrame;
         private string _pendingLevelAudio = "";
 
-        public static BugOutMenuUI EnsureInstance()
+        public static MenuUI EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var ex = FindFirstObjectByType<BugOutMenuUI>();
-            Instance = ex != null ? ex : new GameObject("BugOut_MenuUI").AddComponent<BugOutMenuUI>();
+            var ex = FindFirstObjectByType<MenuUI>();
+            Instance = ex != null ? ex : new GameObject("BugOut_MenuUI").AddComponent<MenuUI>();
             return Instance;
         }
 
@@ -58,7 +58,7 @@ namespace BugOut.UI
             UIH.SetVisible(_backdrop, true);
 
             Time.timeScale = 0f; AudioListener.pause = true;
-            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
+            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<PlayerMovement>();
             if (walker != null) walker.SetInputLocked(true, true);
             UIH.SetCursor(true);
         }
@@ -72,16 +72,16 @@ namespace BugOut.UI
             UIH.SetVisible(_backdrop, false);
 
             Time.timeScale = 1f; AudioListener.pause = false;
-            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<BugOutFirstPersonWalker>();
+            var walker = GameObject.Find("Player_1stPerson")?.GetComponent<PlayerMovement>();
             if (walker != null) walker.SetInputLocked(false, false);
             UIH.SetCursor(false);
 
             if (!string.IsNullOrEmpty(_pendingLevelAudio))
             {
                 string sn = _pendingLevelAudio; _pendingLevelAudio = "";
-                if (wasTitle && BugOutCutscenePlayer.EnsureInstance().PlayFolder("Intro", () => BugOutAudioManager.EnsureInstance().OnLevelStarted(sn)))
+                if (wasTitle && CutscenePlayer.EnsureInstance().PlayFolder("Intro", () => AudioManager.EnsureInstance().OnLevelStarted(sn)))
                     return;
-                BugOutAudioManager.EnsureInstance().OnLevelStarted(sn);
+                AudioManager.EnsureInstance().OnLevelStarted(sn);
             }
         }
 
@@ -90,8 +90,8 @@ namespace BugOut.UI
             _pendingLevelAudio = ""; _skipNextTitle = true; IsOpen = _isTitleMode = false;
             UIH.SetOrder(_doc, -10f); UIH.SetVisible(_backdrop, false);
             Time.timeScale = 1f; AudioListener.pause = false;
-            GameStateManager.EnsureInstance().ResetEntireRun();
-            TerminalUIController.Instance?.ClearAllDrafts();
+            GameManager.EnsureInstance().ResetEntireRun();
+            TerminalUI.Instance?.ClearAllDrafts();
             UIH.SetCursor(false);
             SceneManager.LoadScene("Level1_Lobby");
         }
@@ -108,10 +108,10 @@ namespace BugOut.UI
 
         private void Update()
         {
-            bool otherOpen = BugOutCutscenePlayer.IsAnyPlaying
-                || (TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen)
-                || (IntelOverlayUI.Instance != null && IntelOverlayUI.Instance.IsOpen)
-                || (StealthAlertHUD.Instance != null && (StealthAlertHUD.Instance.IsBustedOpen || StealthAlertHUD.Instance.IsEndingOpen));
+            bool otherOpen = CutscenePlayer.IsAnyPlaying
+                || (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen)
+                || (IntelUI.Instance != null && IntelUI.Instance.IsOpen)
+                || (AlertHUD.Instance != null && (AlertHUD.Instance.IsBustedOpen || AlertHUD.Instance.IsEndingOpen));
 
             var kb = Keyboard.current;
             bool toggle = kb != null && (kb.escapeKey.wasPressedThisFrame || kb.pKey.wasPressedThisFrame);

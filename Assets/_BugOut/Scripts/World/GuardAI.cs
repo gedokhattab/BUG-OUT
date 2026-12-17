@@ -15,9 +15,9 @@ namespace BugOut.World
     /// Shared 3-state stealth guard AI (Routine -> Pursuit -> Apprehend) using Unity NavMeshAgent
     /// for Haru Sato (L1 social stealth), Arthur Pendelton (L2 patrol), and Agent Russo (L2 decoy & L3 lockdown).
     /// </summary>
-    public class BugOutGuardAI : MonoBehaviour
+    public class GuardAI : MonoBehaviour
     {
-        public static readonly List<BugOutGuardAI> ActiveGuards = new List<BugOutGuardAI>();
+        public static readonly List<GuardAI> ActiveGuards = new List<GuardAI>();
         public static bool IsAnyGuardPursuing => ActiveGuards.Exists(g => g != null && g.State == GuardState.Pursuit);
 
         public string guardDisplayName = "ARTHUR PENDELTON";
@@ -34,7 +34,7 @@ namespace BugOut.World
 
         private Animator _anim;
         private NavMeshAgent _nav;
-        private VisionConeDetector _cone;
+        private VisionCone _cone;
         private string _curAnim = "";
         private int _wpIdx;
         private float _timer, _haruTimer, _socialSus, _warnCd, _pursuitElapsed;
@@ -56,8 +56,8 @@ namespace BugOut.World
             if (mode == GuardMode.SocialReception || mode == GuardMode.OfficePatrol || mode == GuardMode.DecoyRoom)
             {
                 bool social = mode == GuardMode.SocialReception, decoy = mode == GuardMode.DecoyRoom;
-                _cone = GetComponent<VisionConeDetector>();
-                if (_cone == null) _cone = gameObject.AddComponent<VisionConeDetector>();
+                _cone = GetComponent<VisionCone>();
+                if (_cone == null) _cone = gameObject.AddComponent<VisionCone>();
                 Transform eye = transform.Find("Guard_EyeOrigin");
                 if (eye == null) eye = new GameObject("Guard_EyeOrigin").transform;
                 eye.SetParent(transform, false);
@@ -80,7 +80,7 @@ namespace BugOut.World
 
         public static bool DispatchFloorEnforcer(string reason)
         {
-            BugOutGuardAI pick = null;
+            GuardAI pick = null;
             foreach (var g in ActiveGuards) { if (g == null) continue; if (g.isPrimaryFloorEnforcer) { pick = g; break; } if (pick == null) pick = g; }
             if (pick == null) return false;
             pick.StartGuaranteedPursuit(reason);
@@ -95,20 +95,20 @@ namespace BugOut.World
 
             SetVisible(true); State = GuardState.Pursuit; _pursuitElapsed = 0f;
             if (_cone != null) _cone.isActive = false;
-            if (TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen) TerminalUIController.Instance.CloseTerminal();
-            if (IntelOverlayUI.Instance != null && IntelOverlayUI.Instance.IsOpen) IntelOverlayUI.Instance.Close();
+            if (TerminalUI.Instance != null && TerminalUI.Instance.IsOpen) TerminalUI.Instance.CloseTerminal();
+            if (IntelUI.Instance != null && IntelUI.Instance.IsOpen) IntelUI.Instance.Close();
 
             PlayAnim("Run");
-            BugOutAudioManager.EnsureInstance().PlayGuardPursuit();
-            StealthAlertHUD.EnsureInstance().ShowAlertBanner($"PURSUIT // {guardDisplayName} LOCKED ON", reason, 3.2f);
+            AudioManager.EnsureInstance().PlayGuardPursuit();
+            AlertHUD.EnsureInstance().ShowAlertBanner($"PURSUIT // {guardDisplayName} LOCKED ON", reason, 3.2f);
         }
 
         private void Update()
         {
-            if (_busted || StealthAlertHUD.EnsureInstance().IsBustedOpen) return;
+            if (_busted || AlertHUD.EnsureInstance().IsBustedOpen) return;
             var player = GameObject.Find("Player_1stPerson");
             if (player == null) return;
-            var walker = player.GetComponent<BugOutFirstPersonWalker>();
+            var walker = player.GetComponent<PlayerMovement>();
             var cc = player.GetComponent<CharacterController>();
 
             if (State == GuardState.Pursuit)
@@ -139,7 +139,7 @@ namespace BugOut.World
             else TickOfficePatrol();
         }
 
-        private void TickSocialReception(GameObject player, BugOutFirstPersonWalker walker, CharacterController cc)
+        private void TickSocialReception(GameObject player, PlayerMovement walker, CharacterController cc)
         {
             if (_warnCd > 0f) _warnCd -= Time.deltaTime;
             if ((_haruTimer -= Time.deltaTime) <= 0f)
@@ -153,7 +153,7 @@ namespace BugOut.World
 
             _cone.Evaluate(out bool seeing);
             var kb = Keyboard.current;
-            bool hack = TerminalUIController.Instance != null && TerminalUIController.Instance.IsOpen;
+            bool hack = TerminalUI.Instance != null && TerminalUI.Instance.IsOpen;
             bool crouch = (kb != null && (kb.leftCtrlKey.isPressed || kb.cKey.isPressed)) || (cc != null && cc.height < 1.45f);
             float spd = cc != null ? new Vector2(cc.velocity.x, cc.velocity.z).magnitude : 0f;
             bool run = (kb != null && kb.leftShiftKey.isPressed && spd > 2.5f) || (walker != null && spd > walker.walkSpeed + 0.5f) || (cc != null && !cc.isGrounded);
@@ -166,7 +166,7 @@ namespace BugOut.World
             {
                 _socialSus = Mathf.Min(1f, _socialSus + Time.deltaTime * rate);
                 _cone.externalSuspicionRatio = _socialSus;
-                if (_socialSus >= 0.25f && _warnCd <= 0f) { _warnCd = 1.8f; StealthAlertHUD.EnsureInstance().ShowAlertBanner("HARU SATO // SUSPICIOUS", $"Haru is watching ({reason}) — act normal or wait until he types!", 1.7f); }
+                if (_socialSus >= 0.25f && _warnCd <= 0f) { _warnCd = 1.8f; AlertHUD.EnsureInstance().ShowAlertBanner("HARU SATO // SUSPICIOUS", $"Haru is watching ({reason}) — act normal or wait until he types!", 1.7f); }
                 if (_socialSus >= 1f) StartGuaranteedPursuit($"Haru Sato caught you {reason}!");
             }
             else { _socialSus = Mathf.Max(0f, _socialSus - Time.deltaTime * 0.9f); _cone.externalSuspicionRatio = _socialSus; }
@@ -181,7 +181,7 @@ namespace BugOut.World
             else PlayAnim("Walk");
         }
 
-        private void Apprehend(GameObject player, BugOutFirstPersonWalker walker, string reason)
+        private void Apprehend(GameObject player, PlayerMovement walker, string reason)
         {
             if (_busted) return;
             _busted = true; State = GuardState.Apprehend;
@@ -199,8 +199,8 @@ namespace BugOut.World
                 Vector3 eye = player.transform.position + Vector3.up * 1.6f;
                 walker.SetCameraFocus(eye, Quaternion.LookRotation((transform.position + Vector3.up * 1.56f - eye).normalized, Vector3.up));
             }
-            if (mode == GuardMode.DecoyRoom) BugOutAudioManager.EnsureInstance().PlayGuardDecoyBust();
-            StealthAlertHUD.EnsureInstance().ShowBustedScreen(guardDisplayName, reason);
+            if (mode == GuardMode.DecoyRoom) AudioManager.EnsureInstance().PlayGuardDecoyBust();
+            AlertHUD.EnsureInstance().ShowBustedScreen(guardDisplayName, reason);
         }
 
         private bool MoveToward(Vector3 target, float speed)

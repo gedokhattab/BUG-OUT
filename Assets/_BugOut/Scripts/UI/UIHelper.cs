@@ -10,7 +10,7 @@ namespace BugOut.UI
     /// Shared Unity 6 UI Toolkit setup: PanelSettings with BugOutTheme.tss, RobotoMono fonts,
     /// persistent InputSystem EventSystem, and concise element factory helpers.
     /// </summary>
-    public static class BugOutUIToolkitHelper
+    public static class UIHelper
     {
         private static ThemeStyleSheet _theme;
         private static FontDefinition _monoRegular, _monoBold;

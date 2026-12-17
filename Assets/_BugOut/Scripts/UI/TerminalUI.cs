@@ -6,7 +6,7 @@ using BugOut.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
-using UIH = BugOut.UI.BugOutUIToolkitHelper;
+using UIH = BugOut.UI.UIHelper;
 
 namespace BugOut.UI
 {
@@ -14,10 +14,10 @@ namespace BugOut.UI
     /// Reusable Coding Terminal UI: LEFT = Python Editor (Tab/Auto-indent, Cheat Sheet, Drafts, Reset) |
     /// RIGHT = Task Prompt, Exploit Banner, 3-Tier Hints, and Live Judge Verdict.
     /// </summary>
-    public class TerminalUIController : MonoBehaviour
+    public class TerminalUI : MonoBehaviour
     {
-        public static TerminalUIController Instance { get; private set; }
-        public event Action<CodingTerminalInteractable, BugOutTaskId, string, bool> OnCodeSubmitted;
+        public static TerminalUI Instance { get; private set; }
+        public event Action<Terminal, TaskId, string, bool> OnCodeSubmitted;
         public bool IsOpen { get; private set; }
 
         private VisualElement _backdrop, _dualChoiceBar, _exploitBanner, _verdictBox;
@@ -26,19 +26,19 @@ namespace BugOut.UI
         private TextField _codeField;
         private ScrollView _cheatSheet, _promptScroll, _hintScroll;
 
-        private CodingTerminalInteractable _activeTerminal;
-        private BugOutTaskSpec _activeSpec;
-        private BugOutFirstPersonWalker _walker;
+        private Terminal _activeTerminal;
+        private TaskSpec _activeSpec;
+        private PlayerMovement _walker;
         private bool _usingEasyWipeTab;
         private int _openedFrame;
         private readonly Dictionary<string, string> _drafts = new Dictionary<string, string>();
         private string _prevCodeText = "";
 
-        public static TerminalUIController EnsureInstance()
+        public static TerminalUI EnsureInstance()
         {
             if (Instance != null) return Instance;
-            var ex = FindFirstObjectByType<TerminalUIController>();
-            Instance = ex != null ? ex : new GameObject("BugOut_TerminalUIController").AddComponent<TerminalUIController>();
+            var ex = FindFirstObjectByType<TerminalUI>();
+            Instance = ex != null ? ex : new GameObject("BugOut_TerminalUIController").AddComponent<TerminalUI>();
             return Instance;
         }
 
@@ -49,11 +49,11 @@ namespace BugOut.UI
             BuildUI();
         }
 
-        public void OpenTerminal(CodingTerminalInteractable terminal, BugOutFirstPersonWalker walker, Vector3 camPos, Quaternion camRot)
+        public void OpenTerminal(Terminal terminal, PlayerMovement walker, Vector3 camPos, Quaternion camRot)
         {
             UIH.EnsureEventSystem();
             if (_backdrop == null) BuildUI();
-            _activeTerminal = terminal; _activeSpec = BugOutTaskCatalog.Get(terminal.taskId); _walker = walker;
+            _activeTerminal = terminal; _activeSpec = TaskCatalog.Get(terminal.taskId); _walker = walker;
             _usingEasyWipeTab = false; _openedFrame = Time.frameCount;
 
             _backdrop.EnableInClassList("theme-damon", _activeSpec.IsDamonVoice || terminal.overrideDamonTheme);
@@ -167,13 +167,13 @@ namespace BugOut.UI
         private void UpdateTokenCounter(string code)
         {
             string par = _activeSpec != null && !_usingEasyWipeTab ? $"  (Par ≈ {_activeSpec.ParTokens})" : "";
-            _tokenLbl.text = $"SIZE: {BugOutTaskCatalog.CountPythonTokens(code)} tokens{par}";
+            _tokenLbl.text = $"SIZE: {TaskCatalog.CountPythonTokens(code)} tokens{par}";
         }
 
         private void RefreshTaskView()
         {
             if (_activeSpec == null) return;
-            var gs = GameStateManager.EnsureInstance();
+            var gs = GameManager.EnsureInstance();
             _titleLbl.text = _activeSpec.Title; _subLbl.text = _activeSpec.Subtitle;
             _dualChoiceBar.style.display = _activeSpec.HasDualChoiceTabs ? DisplayStyle.Flex : DisplayStyle.None;
             if (_activeSpec.HasDualChoiceTabs)
@@ -218,29 +218,29 @@ namespace BugOut.UI
 
         private void SwitchChoiceTab(bool easyWipe)
         {
-            if (_usingEasyWipeTab == easyWipe || (_activeSpec != null && GameStateManager.EnsureInstance().IsTaskSolved(_activeSpec.Id))) return;
+            if (_usingEasyWipeTab == easyWipe || (_activeSpec != null && GameManager.EnsureInstance().IsTaskSolved(_activeSpec.Id))) return;
             SaveCurrentDraft(); _usingEasyWipeTab = easyWipe; RefreshTaskView();
         }
 
         private void RevealHint(int tier)
         {
             if (_activeSpec == null) return;
-            if (tier >= 2 && GameStateManager.EnsureInstance().TryChargePaidHint(_activeSpec.Id, tier))
-                StealthAlertHUD.EnsureInstance().ReportHeat(0.5f, $"HINT T{tier}", "Terminal hint query raised Tower Heat (+0.5 Heat).");
+            if (tier >= 2 && GameManager.EnsureInstance().TryChargePaidHint(_activeSpec.Id, tier))
+                AlertHUD.EnsureInstance().ReportHeat(0.5f, $"HINT T{tier}", "Terminal hint query raised Tower Heat (+0.5 Heat).");
             _hintLbl.text = tier == 1 ? _activeSpec.HintTier1 : _activeSpec.HintTier2;
             _hintScroll.scrollOffset = Vector2.zero;
         }
 
         private void HandleResetClicked()
         {
-            if (_activeSpec == null || GameStateManager.EnsureInstance().IsTaskSolved(_activeSpec.Id)) return;
+            if (_activeSpec == null || GameManager.EnsureInstance().IsTaskSolved(_activeSpec.Id)) return;
             string fresh = _usingEasyWipeTab && !string.IsNullOrEmpty(_activeSpec.AlternateStarterCode) ? _activeSpec.AlternateStarterCode : _activeSpec.StarterCode;
             _drafts[DraftKey()] = fresh; SetCodeText(fresh, fresh.Length); _codeField.Focus();
         }
 
         private void HandleSubmitClicked()
         {
-            if (_activeSpec == null || GameStateManager.EnsureInstance().IsTaskSolved(_activeSpec.Id)) return;
+            if (_activeSpec == null || GameManager.EnsureInstance().IsTaskSolved(_activeSpec.Id)) return;
             SaveCurrentDraft();
             OnCodeSubmitted?.Invoke(_activeTerminal, _activeSpec.Id, _codeField.value ?? "", _usingEasyWipeTab);
         }
@@ -277,7 +277,7 @@ namespace BugOut.UI
             shell.Add(_codeField);
 
             _cheatSheet = UIH.Scroll(shell, "cheatsheet-overlay"); _cheatSheet.style.display = DisplayStyle.None;
-            UIH.Lbl(_cheatSheet, BugOutTaskCatalog.LanguageCheatSheet, false, "cheatsheet-text");
+            UIH.Lbl(_cheatSheet, TaskCatalog.LanguageCheatSheet, false, "cheatsheet-text");
 
             var footer = UIH.Box(left, "left-footer");
             _tokenLbl = UIH.Lbl(footer, "SIZE: 0 tokens", true, "token-counter");

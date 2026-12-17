@@ -3,18 +3,18 @@ using System.Text.RegularExpressions;
 
 namespace BugOut.Core
 {
-    public enum BugOutTaskId { Level1_BadgeChecksum, Level2_ElevatorPassword, Level3A_VanceDuel, Level3B_FirewallMaze, Level3B_FinalChoice }
+    public enum TaskId { Level1_BadgeChecksum, Level2_ElevatorPassword, Level3A_VanceDuel, Level3B_FirewallMaze, Level3B_FinalChoice }
 
-    public class BugOutTaskSpec
+    public class TaskSpec
     {
-        public BugOutTaskId Id;
+        public TaskId Id;
         public string Title, Subtitle, PromptBody, SampleBlock, ConstraintsText, StarterCode;
         public string AlternateStarterCode, AlternatePromptBody, ExploitId, ExploitDisplayName, HintTier1, HintTier2;
         public bool IsDamonVoice, HasDualChoiceTabs;
         public int ParTokens;
     }
 
-    public static class BugOutTaskCatalog
+    public static class TaskCatalog
     {
         private static readonly Regex TokenPattern = new Regex(
             @"""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'|//|==|!=|<=|>=|\+=|-=|\*=|\^=|&=|\|=|[A-Za-z_][A-Za-z0-9_]*|\d+|[+\-*/%^&=<>()\[\]{}:,.]",
@@ -62,14 +62,14 @@ namespace BugOut.Core
 • Metrics:     SIZE = tokens inside solve(...) | WORK = interpreter ops
 • Editor Tips: [Tab] = 4 spaces | [Enter] auto-indents after ':'";
 
-        private static Dictionary<BugOutTaskId, BugOutTaskSpec> _specs;
-        public static BugOutTaskSpec Get(BugOutTaskId id) => (_specs ??= BuildCatalog())[id];
+        private static Dictionary<TaskId, TaskSpec> _specs;
+        public static TaskSpec Get(TaskId id) => (_specs ??= BuildCatalog())[id];
 
-        private static Dictionary<BugOutTaskId, BugOutTaskSpec> BuildCatalog() => new Dictionary<BugOutTaskId, BugOutTaskSpec>
+        private static Dictionary<TaskId, TaskSpec> BuildCatalog() => new Dictionary<TaskId, TaskSpec>
         {
-            [BugOutTaskId.Level1_BadgeChecksum] = new BugOutTaskSpec
+            [TaskId.Level1_BadgeChecksum] = new TaskSpec
             {
-                Id = BugOutTaskId.Level1_BadgeChecksum,
+                Id = TaskId.Level1_BadgeChecksum,
                 Title = "LEVEL 1 // BADGE CHECKSUM",
                 Subtitle = "Lobby Elevator Access — Handler: IRIS",
                 PromptBody = "\"TERMINATED.\" That's all your old badge says. Haru Sato is watching the reception desk, and the elevator is your only way up.\n\nWrite solve(s). Given a string s of English letters and digits, extract ONLY the digits ('0'..'9') and return them in reverse order, preserving every digit.\nIf s contains no digits, return \"\".",
@@ -80,9 +80,9 @@ namespace BugOut.Core
                 HintTier1 = "IRIS [Tier 1]: \"Walk the string backwards from the end so you don't have to flip anything later.\"",
                 HintTier2 = "IRIS [Tier 2]: \"Loop i from len(s) - 1 down to 0, and append s[i] whenever '0' <= s[i] <= '9'.\""
             },
-            [BugOutTaskId.Level2_ElevatorPassword] = new BugOutTaskSpec
+            [TaskId.Level2_ElevatorPassword] = new TaskSpec
             {
-                Id = BugOutTaskId.Level2_ElevatorPassword,
+                Id = TaskId.Level2_ElevatorPassword,
                 Title = "LEVEL 2 // SECURITY OVERRIDE",
                 Subtitle = "Camera Log Frequency — Handler: IRIS",
                 PromptBody = "Arthur is sweeping the floor. Iris pulled the camera logs, and one camera was triggered more than the rest.\n\nWrite solve(arr). Given a list arr of N camera IDs, return the camera ID that appears the MOST times.\nIf multiple IDs tie for highest frequency, return the LARGEST ID.\n\nWARNING: A wrong answer unlocks the decoy door straight into Frankie Russo!",
@@ -93,9 +93,9 @@ namespace BugOut.Core
                 HintTier1 = "IRIS [Tier 1]: \"Count each camera ID once in a dictionary, then pick the ID with the highest count (largest ID breaks ties).\"",
                 HintTier2 = "IRIS [Tier 2]: \"Use freq[x] = freq.get(x, 0) + 1. Track best_id and best_cnt; update if cnt > best_cnt or (cnt == best_cnt and x > best_id).\""
             },
-            [BugOutTaskId.Level3A_VanceDuel] = new BugOutTaskSpec
+            [TaskId.Level3A_VanceDuel] = new TaskSpec
             {
-                Id = BugOutTaskId.Level3A_VanceDuel, IsDamonVoice = true,
+                Id = TaskId.Level3A_VanceDuel, IsDamonVoice = true,
                 Title = "LEVEL 3A // ROGUE ANOMALY DUEL",
                 Subtitle = "Executive Lockdown Bus — Handler: DAMON [ONLINE]",
                 PromptBody = "The room snaps crimson. Iris goes silent. Across the glass, Victor Vance opens his terminal.\n\nWrite solve(arr). Given a list of N integers where every integer appears exactly TWICE except ONE integer that appears ONCE, return that single integer.\n\nDUEL RULE: Beat Victor's code on BOTH Size (tokens) and Work (ops) to flip the lockdown and unlock the Server Room.",
@@ -106,9 +106,9 @@ namespace BugOut.Core
                 HintTier1 = "DIAGNOSTIC CACHE [Tier 1]: \"Every duplicate cancels itself out when combined with bitwise XOR (^).\"",
                 HintTier2 = "DIAGNOSTIC CACHE [Tier 2]: \"Initialize ans = 0 and do ans ^= x for every x in arr. All pairs cancel to 0 in O(N).\""
             },
-            [BugOutTaskId.Level3B_FirewallMaze] = new BugOutTaskSpec
+            [TaskId.Level3B_FirewallMaze] = new TaskSpec
             {
-                Id = BugOutTaskId.Level3B_FirewallMaze, IsDamonVoice = true,
+                Id = TaskId.Level3B_FirewallMaze, IsDamonVoice = true,
                 Title = "LEVEL 3B // FIREWALL MAZE",
                 Subtitle = "Server Room Rack Locator — Handler: DAMON",
                 PromptBody = "Write solve(grid, sx, sy, tx, ty). Given an R x C grid (0 = open path, 1 = blocked firewall) and 1-INDEXED start (sx, sy) and target (tx, ty) coordinates, return the minimum 4-directional moves to reach the source-code rack, or -1 if unreachable.\n\nPassing drops the firewall lasers along the shortest route and lights up Iris's quarantined rack.",
@@ -119,9 +119,9 @@ namespace BugOut.Core
                 HintTier1 = "DIAGNOSTIC CACHE [Tier 1]: \"Use Breadth-First Search (BFS) with a queue; convert (sx, sy, tx, ty) from 1-indexed to 0-indexed first.\"",
                 HintTier2 = "DIAGNOSTIC CACHE [Tier 2]: \"Start queue with (sr, sc, 0) and mark visited immediately on push. Explore 4 neighbors (dr, dc) in bounds with grid[nr][nc] == 0.\""
             },
-            [BugOutTaskId.Level3B_FinalChoice] = new BugOutTaskSpec
+            [TaskId.Level3B_FinalChoice] = new TaskSpec
             {
-                Id = BugOutTaskId.Level3B_FinalChoice, IsDamonVoice = true, HasDualChoiceTabs = true,
+                Id = TaskId.Level3B_FinalChoice, IsDamonVoice = true, HasDualChoiceTabs = true,
                 Title = "LEVEL 3B // THE FINAL SHUTDOWN",
                 Subtitle = "Server Core — Detach Iris (DP) or Wipe All",
                 PromptBody = "[HARD WAY — SAVE IRIS (MIN-COST DP)]\nIris isolated N Damon-only modules. Module i has shutdown cost w[i] and grants shutdown power v[i]. Each module can be disabled at most once.\n\nWrite solve(n, k, w, v) to return the MINIMUM total cost needed to reach total shutdown power >= k, or -1 if impossible.",

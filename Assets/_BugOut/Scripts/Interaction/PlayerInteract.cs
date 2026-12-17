@@ -10,36 +10,36 @@ namespace BugOut.Interaction
     public interface IInteractable
     {
         bool CanInteract { get; }
-        void Interact(PlayerInteractor interactor);
+        void Interact(PlayerInteract interactor);
     }
 
     /// <summary>
     /// Silent, zero-HUD interaction raycaster: left-clicking an interactable terminal or note activates it.
     /// </summary>
-    public class PlayerInteractor : MonoBehaviour
+    public class PlayerInteract : MonoBehaviour
     {
         public Camera playerCamera;
         public float interactDistance = 3.6f;
         public float aimAssistRadius = 0.14f;
         public LayerMask interactMask = ~0;
 
-        public BugOutFirstPersonWalker Walker { get; private set; }
+        public PlayerMovement Walker { get; private set; }
         public IInteractable CurrentTarget { get; private set; }
 
         private void Awake()
         {
-            Walker = GetComponent<BugOutFirstPersonWalker>();
+            Walker = GetComponent<PlayerMovement>();
             if (playerCamera == null) playerCamera = GetComponentInChildren<Camera>();
         }
 
         private void Update()
         {
             bool blocked = (Walker != null && Walker.InputLocked)
-                || ElevatorPortalController.IsAnyAscending
-                || BugOutGuardAI.IsAnyGuardPursuing
-                || BugOutCutscenePlayer.IsAnyPlaying
-                || (BugOutMenuUI.Instance != null && BugOutMenuUI.Instance.IsOpen)
-                || (StealthAlertHUD.Instance != null && (StealthAlertHUD.Instance.IsBustedOpen || StealthAlertHUD.Instance.IsEndingOpen));
+                || Elevator.IsAnyAscending
+                || GuardAI.IsAnyGuardPursuing
+                || CutscenePlayer.IsAnyPlaying
+                || (MenuUI.Instance != null && MenuUI.Instance.IsOpen)
+                || (AlertHUD.Instance != null && (AlertHUD.Instance.IsBustedOpen || AlertHUD.Instance.IsEndingOpen));
             if (blocked)
             {
                 CurrentTarget = null;
