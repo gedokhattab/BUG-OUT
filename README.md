@@ -8,14 +8,14 @@ Terminated overnight from Vance Systems after opposing founder **Victor Vance's*
 
 ## Team Members (FCIS ASU)
 
-| # | Name | Student ID |
-| :-: | :--- | :--- |
-| 1 | Khattab Abd El-Moniem Khattab Mohamed | `2023170204` |
-| 2 | Ahmed Eid Awad | `2023170048` |
-| 3 | Ahmed Essam | `2023170041` |
-| 4 | Ahmed Esmail | `2023170019` |
-| 5 | Ibrahim Riyad | `2023170010` |
-| 6 | Youssef El Sayed | `2023170715` |
+| # | Name 
+| :-: | :--- 
+| 1 | Khattab Abd El-Moniem 
+| 2 | Ahmed Eid Awad 
+| 3 | Ahmed Essam 
+| 4 | Ahmed Esmail 
+| 5 | Ibrahim Riyad 
+| 6 | Youssef El Sayed
 
 ---
 
@@ -45,7 +45,7 @@ Terminated overnight from Vance Systems after opposing founder **Victor Vance's*
 
 ---
 
-## Key Features & Architecture (`22` C# Scripts, `2,660` Lines)
+## Key Features & Architecture
 
 - **Baked 3-Level Architecture (`GameInit.cs` — 37 lines):** All 4 rigged & AO-textured Mixamo characters, recessed arrival/exit elevators, doorway wall cutouts, terminals, collectible badges/notes, cameras, decoy trap, blast door, and firewall lasers are baked directly into the 3 `.unity` scenes with baked `NavMeshSurface` data.
 - **First-Person Stealth & Silent Interaction (`PlayerMovement.cs`, `PlayerInteract.cs`, `IntelPickup.cs`):** `CharacterController` movement with crouch ceiling `SphereCast`, `Q/E` corner lean wall check, head-bob & sprint FOV kick, raycast `IInteractable` discovery, and disappearing collectible cards/notes saved straight to your Terminal inventory.
